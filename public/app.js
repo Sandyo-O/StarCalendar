@@ -141,6 +141,12 @@
     } else if (check && check.fallback) {
       badge = '<div class="check-badge warn">AI 解讀未通過核對，已改為顯示基本牌義</div>';
     }
+    if (check && check.items) {
+      const items = check.items.map((t) => `<li>${check.passed ? '✓' : '・'} ${esc(t)}</li>`).join('');
+      const rejected = (check.rejected || []).filter((e) => e.length)
+        .map((errs, i) => `<p class="rejected">第 ${i + 1} 次生成被退回：${errs.map(esc).join('；')}</p>`).join('');
+      badge += `<details class="check-detail"><summary>查看核對項目</summary><ul>${items}</ul>${rejected}</details>`;
+    }
     return `<strong>本次抽牌紀錄（牌面已鎖定）</strong>\n${rows.join('\n')}${badge}`;
   }
 
@@ -442,9 +448,38 @@
     }
 
     sessionId = data.sessionId || null;
+    // 塔羅才提供對照示範
+    const isTarot = !!(data.chart && data.chart.cards && data.check);
+    document.getElementById('compare-box').classList.toggle('hidden', !(isTarot && sessionId));
+    document.getElementById('compare-output').classList.add('hidden');
+    document.getElementById('compare-output').innerHTML = '';
+    document.getElementById('btn-compare').disabled = false;
     // 安全回應時不開放追問
     document.getElementById('chat-box').classList.toggle('hidden', !sessionId);
   }
+
+  document.getElementById('btn-compare').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-compare');
+    const out = document.getElementById('compare-output');
+    btn.disabled = true;
+    out.classList.remove('hidden');
+    out.innerHTML = '<p class="muted">正在請沒有核對機制的 AI 解讀同一組牌……</p>';
+    try {
+      const data = await postJSON('/api/tarot/compare', { sessionId });
+      const problems = [];
+      if (data.foreign.length) problems.push(`提到沒抽到的牌：${data.foreign.map((n) => `《${esc(n)}》`).join('、')}`);
+      if (data.missing.length) problems.push(`漏掉抽到的牌：${data.missing.map((n) => `《${esc(n)}》`).join('、')}`);
+      const summary = problems.length
+        ? `<p class="compare-summary bad">程式檢查發現：${problems.join('；')}</p>`
+        : '<p class="compare-summary">程式檢查：這次沒有出現沒抽到的牌，也沒有漏牌（正逆位與牌義是否正確需自行比對）。</p>';
+      let html = renderMarkdown(data.text);
+      data.foreign.forEach((n) => { html = html.split(`《${esc(n)}》`).join(`<mark class="foreign">《${esc(n)}》</mark>`); });
+      out.innerHTML = `<h3>對照組：直接把牌名交給 AI（無牌義、無核對）</h3>${summary}<div class="compare-text">${html}</div>`;
+    } catch (e) {
+      out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
+      btn.disabled = false;
+    }
+  });
 
   function renderError(e) {
     document.getElementById('loading').classList.add('hidden');

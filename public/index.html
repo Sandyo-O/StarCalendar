@@ -76,6 +76,16 @@
         <button id="btn-draw" class="btn-primary">抽牌</button>
       </div>
 
+      <details class="how-it-works">
+        <summary>星曆如何讓 AI 不亂講？</summary>
+        <ol class="flow-steps">
+          <li><strong>伺服器抽牌</strong><span>牌面由程式隨機抽出並鎖定，AI 和使用者都無法更改。</span></li>
+          <li><strong>附上牌義</strong><span>每張牌的牌義關鍵字一起交給 Gemini，作為解讀的唯一依據。</span></li>
+          <li><strong>程式核對</strong><span>檢查牌名、正逆位、引用的關鍵字，以及有沒有提到沒抽到的牌；不符就退回重寫。</span></li>
+          <li><strong>標示依據</strong><span>每段解讀旁列出它根據哪張牌、哪些關鍵字，追問時也不能換牌。</span></li>
+        </ol>
+      </details>
+
       <div id="tarot-cards" class="tarot-cards"></div>
 
       <button id="btn-tarot-interpret" class="btn-primary hidden">請占卜師為我解讀</button>
@@ -277,6 +287,11 @@
       <div id="chart-panel" class="chart-panel hidden"></div>
 
       <article id="reading-output" class="reading-output"></article>
+
+      <div id="compare-box" class="compare-box hidden">
+        <button id="btn-compare" class="btn-secondary">對照：沒有核對機制的 AI 會怎麼解讀這組牌？</button>
+        <div id="compare-output" class="compare-output hidden"></div>
+      </div>
 
       <div id="chat-box" class="chat-box hidden">
         <h3 class="chat-title">延伸提問</h3>

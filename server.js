@@ -8,7 +8,7 @@ const { computeZiWei } = require('./lib/ziwei');
 const { askGemini } = require('./lib/gemini');
 const { PERSONA } = require('./lib/prompts');
 const { isCrisis, sensitiveNote, CRISIS_MESSAGE } = require('./lib/safety');
-const { drawCards, enhancedTarotReading, SPREADS } = require('./lib/tarot');
+const { drawCards, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
 const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
 
@@ -97,6 +97,29 @@ app.post('/api/tarot/draw', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// /api/tarot/compare — 對照示範：同一組牌交給「沒有核對機制」的 AI 解讀
+// ---------------------------------------------------------------------------
+app.post('/api/tarot/compare', rateLimit, async (req, res) => {
+  try {
+    const session = sessions.chats.get(req.body.sessionId);
+    if (!session || !session.lockedCards) return res.status(400).json({ error: '這次的占卜已經過期了，請重新抽牌。' });
+    if (!session.compare) {
+      const base = await baselineTarotReading(askGemini, { spreadLabel: session.spreadLabel, question: session.question, cards: session.lockedCards });
+      const drawn = session.lockedCards.map((c) => c.name);
+      session.compare = {
+        text: base.text,
+        foreign: foreignCards(base.text, session.lockedCards),
+        missing: drawn.filter((n) => !base.text.includes(n)),
+      };
+    }
+    res.json(session.compare);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: '對照解讀暫時無法產生，請稍後再試。' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // /api/reading — 塔羅、紫微、八字、星座、姓名學（皆為 JSON 請求）
 // ---------------------------------------------------------------------------
 app.post('/api/reading', rateLimit, async (req, res) => {
@@ -118,6 +141,8 @@ app.post('/api/reading', rateLimit, async (req, res) => {
       sessions.draws.delete(req.body.drawId);
       const sessionId = sessions.chats.create({
         lockedCards: draw.cards,
+        spreadLabel,
+        question,
         messages: [
           { role: 'user', content: `我用「${spreadLabel}」牌陣占卜，問題是：「${question || '近期整體運勢'}」` },
           { role: 'assistant', content: result.text },
