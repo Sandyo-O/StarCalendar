@@ -75,3 +75,18 @@ test('健康、投資、法律問題會被標記', () => {
   assert.deepStrictEqual(sensitiveTopics('我要不要停藥'), ['健康或用藥']);
   assert.deepStrictEqual(sensitiveTopics('我想跟他告白'), []);
 });
+
+test('選牌：伺服器洗牌後依使用者選的位置揭曉，不能重複選或超選', () => {
+  const { shuffleDeck, pickCard } = require('../lib/tarot');
+  const draw = { spreadKey: 'three', deck: shuffleDeck(), picked: [], cards: [] };
+  assert.strictEqual(draw.deck.length, 78);
+  assert.strictEqual(new Set(draw.deck.map((d) => d.card.name)).size, 78);
+  const r1 = pickCard(draw, 10);
+  assert.strictEqual(r1.card.name, draw.deck[10].card.name);
+  assert.strictEqual(r1.card.position, '過去');
+  assert.ok(pickCard(draw, 10).error);
+  assert.ok(pickCard(draw, 999).error);
+  pickCard(draw, 20);
+  assert.strictEqual(pickCard(draw, 30).done, true);
+  assert.ok(pickCard(draw, 40).error);
+});

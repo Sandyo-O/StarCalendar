@@ -8,7 +8,7 @@ const { computeZiWei } = require('./lib/ziwei');
 const { askGemini } = require('./lib/gemini');
 const { PERSONA } = require('./lib/prompts');
 const { isCrisis, sensitiveNote, CRISIS_MESSAGE } = require('./lib/safety');
-const { drawCards, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
+const { shuffleDeck, pickCard, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
 const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
 
@@ -87,13 +87,22 @@ function fmtPalaces(palaces) {
 }
 
 // ---------------------------------------------------------------------------
-// /api/tarot/draw — 由伺服器抽牌並保存結果
+// /api/tarot/draw — 伺服器洗好整副牌並保存（不回傳牌面）
+// /api/tarot/pick — 使用者選一張背面朝上的牌，伺服器才揭曉並鎖定
 // ---------------------------------------------------------------------------
 app.post('/api/tarot/draw', (req, res) => {
   const spreadKey = SPREADS[req.body.spread] ? req.body.spread : 'three';
-  const cards = drawCards(spreadKey);
-  const drawId = sessions.draws.create({ spreadKey, cards });
-  res.json({ drawId, spread: SPREADS[spreadKey].label, cards });
+  const deck = shuffleDeck();
+  const drawId = sessions.draws.create({ spreadKey, deck, picked: [], cards: [] });
+  res.json({ drawId, spread: SPREADS[spreadKey].label, positions: SPREADS[spreadKey].positions, deckSize: deck.length });
+});
+
+app.post('/api/tarot/pick', (req, res) => {
+  const draw = sessions.draws.get(req.body.drawId);
+  if (!draw) return res.status(400).json({ error: '這次的洗牌已經過期了，請重新抽牌。' });
+  const result = pickCard(draw, Number(req.body.index));
+  if (result.error) return res.status(400).json({ error: result.error });
+  res.json(result);
 });
 
 // ---------------------------------------------------------------------------
@@ -136,6 +145,9 @@ app.post('/api/reading', rateLimit, async (req, res) => {
       // 牌面一律採用伺服器抽出的結果，不接受前端傳來的牌
       const draw = sessions.draws.get(req.body.drawId);
       if (!draw) return res.status(400).json({ error: '找不到這次的抽牌紀錄，請重新抽牌。' });
+      if (draw.cards.length !== (SPREADS[draw.spreadKey] || SPREADS.three).positions.length) {
+        return res.status(400).json({ error: '還有牌沒選完喔。' });
+      }
       const spreadLabel = (SPREADS[draw.spreadKey] || SPREADS.three).label;
       const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards });
       sessions.draws.delete(req.body.drawId);

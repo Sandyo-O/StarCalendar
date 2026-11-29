@@ -58,6 +58,7 @@ SUITS.forEach((suit) => {
       symbol: suit.symbol,
       arcana: 'minor',
       suit: suit.name,
+      rank: r.rank,
       upright: `${r.upright}（${suit.theme}）`,
       reversed: `${r.reversed}（${suit.theme}）`,
     });

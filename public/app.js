@@ -79,46 +79,143 @@
     drawnCards = [];
     drawId = null;
     document.getElementById('tarot-cards').innerHTML = '';
+    document.getElementById('tarot-deck').innerHTML = '';
+    document.getElementById('tarot-deck').classList.remove('done');
+    document.getElementById('tarot-stage').classList.add('hidden');
+    document.getElementById('btn-draw').textContent = '抽牌';
     document.getElementById('btn-tarot-interpret').classList.add('hidden');
   }
+
+  // ---------- 牌面繪製（原創設計，不使用他人牌卡圖） ----------
+  const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+  const SUIT_CLASS = { 權杖: 'wands', 聖杯: 'cups', 寶劍: 'swords', 錢幣: 'pentacles' };
+  const COURT = { '侍者／侍衛': { label: '侍者', icon: '📜' }, 騎士: { label: '騎士', icon: '🐎' }, 皇后: { label: '皇后', icon: '👑' }, 國王: { label: '國王', icon: '🔱' } };
+
+  function cardFaceHtml(c) {
+    if (c.arcana === 'major') {
+      return `<div class="face-art major">
+        <div class="face-num">${ROMAN[c.number] ?? ''}</div>
+        <div class="face-symbol">${esc(c.symbol)}</div>
+        <div class="face-name">${esc(c.name)}</div>
+      </div>`;
+    }
+    const suitCls = SUIT_CLASS[c.suit] || '';
+    const court = COURT[c.rank];
+    let center;
+    if (court) {
+      center = `<div class="face-court">${court.icon}</div><div class="face-pip-row">${esc(c.symbol)}</div>`;
+    } else if (c.rank === 'Ace／首牌') {
+      center = `<div class="face-ace">${esc(c.symbol)}</div>`;
+    } else {
+      const n = Number(c.rank) || 1;
+      center = `<div class="face-pips n${n}">${Array.from({ length: n }, () => `<span>${esc(c.symbol)}</span>`).join('')}</div>`;
+    }
+    const corner = court ? court.label : (c.rank === 'Ace／首牌' ? 'A' : c.rank);
+    return `<div class="face-art minor ${suitCls}">
+      <div class="face-num">${esc(corner)}</div>
+      ${center}
+      <div class="face-name">${esc(c.name.replace('／首牌', '').replace('／侍衛', ''))}</div>
+    </div>`;
+  }
+
+  // ---------- 抽牌流程：洗牌 → 攤牌 → 使用者選牌 → 翻牌 ----------
+  let pickTotal = 0;
+  let picking = false;
+
+  function setHint(text) { document.getElementById('tarot-hint').textContent = text; }
 
   document.getElementById('btn-draw').addEventListener('click', async () => {
     const spreadKey = document.querySelector('input[name="spread"]:checked').value;
     const drawBtn = document.getElementById('btn-draw');
     drawBtn.disabled = true;
+    resetTarot();
+    let data;
     try {
-      // 由伺服器抽牌，解讀與追問都以伺服器保存的牌面為準
-      const data = await postJSON('/api/tarot/draw', { spread: spreadKey });
-      drawnCards = data.cards;
-      drawId = data.drawId;
+      // 伺服器洗好整副牌，只回傳牌數；牌面要等使用者選了才揭曉
+      data = await postJSON('/api/tarot/draw', { spread: spreadKey });
     } catch (e) {
       alert(e.message);
-      return;
-    } finally {
       drawBtn.disabled = false;
+      return;
     }
-    const container = document.getElementById('tarot-cards');
-    container.innerHTML = '';
-    drawnCards.forEach((c, i) => {
-      const div = document.createElement('div');
-      div.className = 'tarot-card' + (c.reversed ? ' reversed' : '');
-      div.style.animationDelay = `${i * 0.12}s`;
-      div.innerHTML = `
-        <div class="position">${esc(c.position)}</div>
-        <div class="symbol">${esc(c.symbol)}</div>
-        <div class="card-name">${esc(c.name)}</div>
-        <div class="orientation">${c.reversed ? '逆位' : '正位'}</div>
-      `;
-      container.appendChild(div);
-    });
-    document.getElementById('btn-tarot-interpret').classList.remove('hidden');
+    drawId = data.drawId;
+    pickTotal = data.positions.length;
+
+    // 牌位
+    const slots = document.getElementById('tarot-cards');
+    slots.innerHTML = data.positions.map((p, i) => `
+      <div class="slot" data-slot="${i}">
+        <div class="slot-label">${esc(p)}</div>
+        <div class="flip"><div class="card-back"></div><div class="card-face"></div></div>
+        <div class="slot-info"></div>
+      </div>`).join('');
+
+    // 洗牌動畫
+    const stage = document.getElementById('tarot-stage');
+    const shuffle = document.getElementById('tarot-shuffle');
+    const deckEl = document.getElementById('tarot-deck');
+    stage.classList.remove('hidden');
+    deckEl.innerHTML = '';
+    shuffle.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="card-back shuffling" style="--i:${i}"></div>`).join('');
+    shuffle.classList.remove('hidden');
+    setHint('洗牌中……請在心裡默念你的問題');
+    await new Promise((r) => setTimeout(r, 1600));
+    shuffle.classList.add('hidden');
+
+    // 攤開 78 張背面朝上的牌
+    deckEl.innerHTML = Array.from({ length: data.deckSize }, (_, i) =>
+      `<button type="button" class="deck-card card-back" data-index="${i}" style="animation-delay:${i * 8}ms" aria-label="第 ${i + 1} 張牌"></button>`).join('');
+    setHint(`憑直覺選出 ${pickTotal} 張牌（已選 0／${pickTotal}）`);
+    drawBtn.disabled = false;
+    drawBtn.textContent = '重新洗牌';
+  });
+
+  document.getElementById('tarot-deck').addEventListener('click', async (e) => {
+    const el = e.target.closest('.deck-card');
+    if (!el || picking || el.classList.contains('picked') || !drawId) return;
+    picking = true;
+    el.classList.add('picked');
+    try {
+      const data = await postJSON('/api/tarot/pick', { drawId, index: Number(el.dataset.index) });
+      const c = data.card;
+      drawnCards.push(c);
+      const slot = document.querySelector(`.slot[data-slot="${drawnCards.length - 1}"]`);
+      slot.querySelector('.card-face').innerHTML = cardFaceHtml(c);
+      slot.querySelector('.card-face').classList.toggle('reversed', c.reversed);
+      slot.classList.add('filled');
+      setTimeout(() => slot.querySelector('.flip').classList.add('flipped'), 60);
+      setTimeout(() => {
+        slot.querySelector('.slot-info').innerHTML =
+          `<span class="slot-name">${esc(c.name)}</span><span class="slot-orient ${c.reversed ? 'rev' : 'up'}">${c.reversed ? '逆位' : '正位'}</span>`;
+      }, 700);
+      setHint(data.done ? '牌已選好，牌面已鎖定' : `憑直覺選出 ${pickTotal} 張牌（已選 ${drawnCards.length}／${pickTotal}）`);
+      if (data.done) {
+        document.getElementById('tarot-deck').classList.add('done');
+        setTimeout(() => {
+          document.getElementById('tarot-stage').classList.add('hidden');
+          document.getElementById('btn-tarot-interpret').classList.remove('hidden');
+        }, 1100);
+      }
+    } catch (err) {
+      el.classList.remove('picked');
+      alert(err.message);
+    } finally {
+      picking = false;
+    }
   });
 
   document.getElementById('btn-tarot-interpret').addEventListener('click', async () => {
     const question = document.getElementById('tarot-question').value.trim();
     if (!drawId) { alert('請先抽牌'); return; }
 
-    showResultView('占卜師正在洗牌，感應牌陣中的訊息……');
+    showResultView('占卜師正在感應牌陣中的訊息……');
+    // 解讀較久，輪流顯示目前步驟
+    const steps = ['占卜師正在感應牌陣中的訊息……', '正在逐張解讀牌面……', '正在核對牌名與正逆位……', '正在確認每段解讀的依據……'];
+    let step = 0;
+    const timer = setInterval(() => {
+      step = (step + 1) % steps.length;
+      document.getElementById('loading-text').textContent = steps[step];
+    }, 2500);
     try {
       const data = await postJSON('/api/reading', {
         method: 'tarot',
@@ -130,6 +227,8 @@
       renderResult(data, data.chart ? buildTarotChartHtml(data.chart.cards, data.check) : '');
     } catch (e) {
       renderError(e);
+    } finally {
+      clearInterval(timer);
     }
   });
 
@@ -537,6 +636,18 @@
     log.scrollTop = log.scrollHeight;
   }
 
+  // 等待 AI 回覆時的思考動畫
+  function appendThinking() {
+    const log = document.getElementById('chat-log');
+    const div = document.createElement('div');
+    div.className = 'chat-msg assistant thinking';
+    div.setAttribute('aria-live', 'polite');
+    div.innerHTML = '<span class="thinking-text">占卜師正在感應牌意</span><span class="dots"><i></i><i></i><i></i></span>';
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
   async function sendChat() {
     const input = document.getElementById('chat-input');
     const msg = input.value.trim();
@@ -546,13 +657,19 @@
 
     const sendBtn = document.getElementById('chat-send');
     sendBtn.disabled = true;
+    input.disabled = true;
+    const thinking = appendThinking();
     try {
       const data = await postJSON('/api/chat', { sessionId, message: msg });
+      thinking.remove();
       appendChatBubble('assistant', data.reply);
     } catch (e) {
+      thinking.remove();
       appendChatBubble('assistant', `（${e.message}）`);
     } finally {
       sendBtn.disabled = false;
+      input.disabled = false;
+      input.focus();
     }
   }
 

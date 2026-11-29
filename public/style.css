@@ -496,3 +496,103 @@ textarea { min-height: 70px; resize: vertical; }
 .compare-text { opacity: 0.85; }
 mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2px; border-radius: 3px; }
 .muted { opacity: 0.7; }
+
+/* ---------- 抽牌動畫：洗牌、攤牌、翻牌 ---------- */
+.card-back {
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(201, 172, 124, 0.35) 0 9%, transparent 10%),
+    repeating-linear-gradient(45deg, rgba(201, 172, 124, 0.14) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(201, 172, 124, 0.14) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, #262a44, #141626);
+  box-shadow: inset 0 0 0 3px #1a1d30, inset 0 0 0 4px rgba(201, 172, 124, 0.5);
+}
+.tarot-stage { margin: 1.4rem 0 0.4rem; text-align: center; }
+.tarot-hint { color: var(--accent-soft); margin: 0 0 1rem; font-size: 0.95rem; }
+.tarot-shuffle { position: relative; height: 150px; }
+.tarot-shuffle .card-back {
+  position: absolute; left: 50%; top: 10px; width: 80px; height: 130px; margin-left: -40px;
+  animation: shuffle 0.8s ease-in-out calc(var(--i) * 0.08s) 2 alternate;
+}
+@keyframes shuffle {
+  0% { transform: translateX(0) rotate(0); }
+  50% { transform: translateX(calc((var(--i) - 3) * 22px)) rotate(calc((var(--i) - 3) * 6deg)); }
+  100% { transform: translateX(calc((3 - var(--i)) * 10px)) rotate(0); }
+}
+.tarot-deck {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  padding: 10px 0 10px 26px; row-gap: 10px;
+  transition: opacity 0.6s;
+}
+.tarot-deck.done { opacity: 0.25; pointer-events: none; }
+.deck-card {
+  width: 46px; height: 76px; margin-left: -26px; padding: 0; cursor: pointer;
+  animation: deckIn 0.35s ease both;
+  transition: transform 0.18s, opacity 0.3s, box-shadow 0.18s;
+}
+.deck-card:hover, .deck-card:focus-visible {
+  transform: translateY(-12px);
+  box-shadow: inset 0 0 0 3px #1a1d30, inset 0 0 0 4px rgba(201, 172, 124, 0.5), 0 6px 16px rgba(201, 172, 124, 0.35);
+  z-index: 2; outline: none;
+}
+.deck-card.picked { transform: translateY(-40px) scale(0.9); opacity: 0; pointer-events: none; }
+@keyframes deckIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.tarot-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin: 1.4rem 0; }
+.slot { width: 120px; text-align: center; }
+.slot-label { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.4rem; min-height: 2.2em; }
+.flip { position: relative; width: 120px; height: 200px; perspective: 900px; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(.2,.7,.2,1); }
+.slot:not(.filled) .flip { opacity: 0.35; }
+.slot:not(.filled) .flip .card-back { background: transparent; box-shadow: none; border-style: dashed; }
+.flip.flipped { transform: rotateY(180deg); }
+.flip > .card-back, .flip > .card-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip > .card-face { transform: rotateY(180deg); border-radius: 7px; overflow: hidden; }
+.card-face.reversed .face-art { transform: rotate(180deg); }
+.slot-info { margin-top: 0.5rem; min-height: 2.6em; display: flex; flex-direction: column; gap: 2px; animation: cardIn 0.4s ease both; }
+.slot-name { font-family: 'Noto Serif TC', serif; font-weight: 600; font-size: 0.9rem; }
+.slot-orient { font-size: 0.75rem; }
+.slot-orient.up { color: var(--success); }
+.slot-orient.rev { color: var(--danger); }
+
+/* 牌面（原創設計） */
+.face-art {
+  height: 100%; box-sizing: border-box; padding: 10px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  border: 1px solid var(--accent); border-radius: 7px;
+  box-shadow: inset 0 0 0 4px #f3ead8, inset 0 0 0 5px var(--accent);
+  background: linear-gradient(170deg, #fbf6ea, #ece0c4); color: #3a2f20;
+}
+.face-art.major { background: radial-gradient(circle at 50% 40%, #fff8e6, #e9d7ae 70%); }
+.face-num { font-family: 'Noto Serif TC', serif; font-size: 0.8rem; letter-spacing: 0.08em; font-weight: 700; }
+.face-symbol { font-size: 3rem; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2)); }
+.face-name { font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: 0.85rem; border-top: 1px solid rgba(58,47,32,0.3); padding-top: 4px; width: 100%; text-align: center; }
+.face-art.wands { background: linear-gradient(170deg, #fdf1e6, #f0cfae); }
+.face-art.cups { background: linear-gradient(170deg, #eef5fb, #c9dceb); }
+.face-art.swords { background: linear-gradient(170deg, #f2f2f5, #cfd2db); }
+.face-art.pentacles { background: linear-gradient(170deg, #fbf7e3, #e6dba6); }
+.face-ace { font-size: 3.4rem; line-height: 1; }
+.face-court { font-size: 2.6rem; line-height: 1; }
+.face-pip-row { font-size: 1.1rem; }
+.face-pips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; width: 60px; font-size: 1rem; line-height: 1.15; }
+.face-pips.n1, .face-pips.n2, .face-pips.n3 { width: 30px; }
+.face-pips.n9, .face-pips.n10 { width: 78px; gap: 2px 5px; font-size: 0.9rem; }
+
+/* 追問思考動畫 */
+.chat-msg.thinking { display: inline-flex; align-items: center; gap: 8px; color: var(--text-dim); }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-soft); animation: dot 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+
+@media (max-width: 480px) {
+  .slot { width: 96px; }
+  .flip { width: 96px; height: 160px; }
+  .face-symbol { font-size: 2.4rem; }
+  .deck-card { width: 38px; height: 64px; margin-left: -24px; }
+  .tarot-deck { padding-left: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip, .deck-card, .tarot-shuffle .card-back, .dots i { transition: none; animation: none; }
+}
