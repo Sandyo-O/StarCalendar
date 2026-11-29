@@ -593,7 +593,9 @@
     sessionId = data.sessionId || null;
     // 塔羅才提供對照示範
     const isTarot = !!(data.chart && data.chart.cards && data.check);
-    document.getElementById('compare-box').classList.toggle('hidden', !(isTarot && sessionId));
+    // 對照按鈕只在展示模式（網址加上 ?demo=1）顯示，一般使用者看不到
+    const demoMode = new URLSearchParams(location.search).get('demo') === '1';
+    document.getElementById('compare-box').classList.toggle('hidden', !(isTarot && sessionId && demoMode));
     document.getElementById('compare-output').classList.add('hidden');
     document.getElementById('compare-output').innerHTML = '';
     document.getElementById('btn-compare').disabled = false;
