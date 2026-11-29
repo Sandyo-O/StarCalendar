@@ -25,6 +25,10 @@
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
+    // 選完算命方式後，把風格選擇放到該頁表單的最上方
+    const firstForm = views[id].querySelector('.form-block');
+    const picker = document.querySelector('.style-picker');
+    if (firstForm && picker) firstForm.parentNode.insertBefore(picker, firstForm);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
