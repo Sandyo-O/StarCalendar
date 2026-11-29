@@ -10,6 +10,18 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // ---------- 占卜師風格 ----------
+  let currentStyle = 'gentle';
+  document.querySelectorAll('.style-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentStyle = btn.dataset.style;
+      document.querySelectorAll('.style-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
@@ -122,6 +134,30 @@
   let pickTotal = 0;
   let picking = false;
 
+  // ---------- 依問題推薦牌陣 ----------
+  const SPREAD_NAMES = { single: '單張牌', three: '三張牌', choice: '二選一', relationship: '關係牌陣', celtic: '凱爾特十字' };
+  let adviceTimer = null;
+  function updateSpreadAdvice() {
+    const q = document.getElementById('tarot-question').value;
+    const box = document.getElementById('spread-advice');
+    if (!q.trim()) { box.innerHTML = ''; return; }
+    const rec = recommendSpread(q);
+    const current = document.querySelector('input[name="spread"]:checked').value;
+    box.innerHTML = `<span>✨ 推薦使用<strong>「${SPREAD_NAMES[rec.key]}」</strong>：${esc(rec.reason)}</span>${
+      current === rec.key ? '<span class="applied">已套用</span>' : `<button type="button" class="advice-apply" data-key="${rec.key}">套用</button>`}`;
+  }
+  document.getElementById('tarot-question').addEventListener('input', () => {
+    clearTimeout(adviceTimer);
+    adviceTimer = setTimeout(updateSpreadAdvice, 350);
+  });
+  document.querySelectorAll('input[name="spread"]').forEach((r) => r.addEventListener('change', updateSpreadAdvice));
+  document.getElementById('spread-advice').addEventListener('click', (e) => {
+    const btn = e.target.closest('.advice-apply');
+    if (!btn) return;
+    document.querySelector(`input[name="spread"][value="${btn.dataset.key}"]`).checked = true;
+    updateSpreadAdvice();
+  });
+
   function setHint(text) { document.getElementById('tarot-hint').textContent = text; }
 
   document.getElementById('btn-draw').addEventListener('click', async () => {
@@ -224,7 +260,7 @@
       });
       drawId = null;
       document.getElementById('btn-tarot-interpret').classList.add('hidden');
-      renderResult(data, data.chart ? buildTarotChartHtml(data.chart.cards, data.check) : '');
+      renderResult(data, data.chart ? buildTarotChartHtml(data.chart.cards, data.check, data.chart.structure) : '');
     } catch (e) {
       renderError(e);
     } finally {
@@ -232,7 +268,7 @@
     }
   });
 
-  function buildTarotChartHtml(cards, check) {
+  function buildTarotChartHtml(cards, check, chartStructure) {
     const rows = cards.map((c) => `${esc(c.position)}：${esc(c.symbol)} ${esc(c.name)}（${c.reversed ? '逆位' : '正位'}） — ${esc(c.meaning)}`);
     let badge = '';
     if (check && check.passed) {
@@ -246,7 +282,10 @@
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次生成被退回：${errs.map(esc).join('；')}</p>`).join('');
       badge += `<details class="check-detail"><summary>查看核對項目</summary><ul>${items}</ul>${rejected}</details>`;
     }
-    return `<strong>本次抽牌紀錄（牌面已鎖定）</strong>\n${rows.join('\n')}${badge}`;
+    const structure = (chartStructure && chartStructure.facts.length)
+      ? `<div class="structure-box"><strong>牌陣結構分析（程式計算）</strong><ul>${chartStructure.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`
+      : '';
+    return `<strong>本次抽牌紀錄（牌面已鎖定）</strong>\n${rows.join('\n')}${badge}${structure}`;
   }
 
   // -------------------------------------------------------------------
@@ -494,6 +533,7 @@
     const question = document.getElementById('face-question').value.trim();
 
     const form = new FormData();
+    form.append('style', currentStyle);
     form.append('gender', gender);
     form.append('question', question);
 
@@ -682,10 +722,11 @@
   // 共用工具
   // -------------------------------------------------------------------
   async function postJSON(url, payload) {
+    const body = url === '/api/reading' ? { ...payload, style: currentStyle } : payload;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '請求失敗');

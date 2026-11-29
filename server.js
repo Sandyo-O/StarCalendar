@@ -6,9 +6,9 @@ const multer = require('multer');
 const { computeBaZi } = require('./lib/bazi');
 const { computeZiWei } = require('./lib/ziwei');
 const { askGemini } = require('./lib/gemini');
-const { PERSONA } = require('./lib/prompts');
+const { PERSONA, STYLES, withStyle } = require('./lib/prompts');
 const { isCrisis, sensitiveNote, CRISIS_MESSAGE } = require('./lib/safety');
-const { shuffleDeck, pickCard, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
+const { analyzeSpread, shuffleDeck, pickCard, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
 const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
 
@@ -134,6 +134,7 @@ app.post('/api/tarot/compare', rateLimit, async (req, res) => {
 app.post('/api/reading', rateLimit, async (req, res) => {
   try {
     const { method, question } = req.body;
+    const style = STYLES[req.body.style] ? req.body.style : 'gentle';
     let userText = '';
     let chart = null;
 
@@ -149,18 +150,19 @@ app.post('/api/reading', rateLimit, async (req, res) => {
         return res.status(400).json({ error: '還有牌沒選完喔。' });
       }
       const spreadLabel = (SPREADS[draw.spreadKey] || SPREADS.three).label;
-      const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards });
+      const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards, style });
       sessions.draws.delete(req.body.drawId);
       const sessionId = sessions.chats.create({
         lockedCards: draw.cards,
         spreadLabel,
         question,
+        style,
         messages: [
           { role: 'user', content: `我用「${spreadLabel}」牌陣占卜，問題是：「${question || '近期整體運勢'}」` },
           { role: 'assistant', content: result.text },
         ],
       });
-      return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards }, check: result.check, sessionId });
+      return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards, structure: analyzeSpread(draw.cards) }, check: result.check, sessionId });
     } else if (method === 'bazi') {
       const { name, gender, birthDate, birthTime, birthPlace } = req.body;
       const data = computeBaZi({ birthDate, birthTime, gender, birthPlace });
@@ -267,10 +269,10 @@ ${birthDate ? `出生日期：${birthDate}（可作為輔助參考）` : ''}
     }
 
     const messages = [{ role: 'user', content: userText + sensitiveNote(question) }];
-    const result = await askGemini({ system: PERSONA, messages });
+    const result = await askGemini({ system: withStyle(PERSONA, style), messages });
 
     messages.push({ role: 'assistant', content: result.text });
-    const sessionId = sessions.chats.create({ messages });
+    const sessionId = sessions.chats.create({ messages, style });
 
     res.json({ reading: result.text, chart, sessionId });
   } catch (err) {
@@ -285,6 +287,7 @@ ${birthDate ? `出生日期：${birthDate}（可作為輔助參考）` : ''}
 app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
   try {
     const { gender, question, description } = req.body;
+    const style = STYLES[req.body.style] ? req.body.style : 'gentle';
     if (isCrisis(question, description)) {
       return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
     }
@@ -307,7 +310,7 @@ app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
     }
 
     const messages = [{ role: 'user', content }];
-    const result = await askGemini({ system: PERSONA, messages });
+    const result = await askGemini({ system: withStyle(PERSONA, style), messages });
 
     // 若是圖片訊息，之後接續聊天時改用純文字摘要，避免每次都重送整張圖片
     const seedUserText = req.file
@@ -318,7 +321,7 @@ app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
       { role: 'assistant', content: result.text },
     ];
 
-    const sessionId = sessions.chats.create({ messages: seed });
+    const sessionId = sessions.chats.create({ messages: seed, style });
     res.json({ reading: result.text, chart: { hasPhoto: !!req.file }, sessionId });
   } catch (err) {
     console.error(err);

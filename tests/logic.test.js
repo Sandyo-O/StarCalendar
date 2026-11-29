@@ -90,3 +90,32 @@ test('選牌：伺服器洗牌後依使用者選的位置揭曉，不能重複�
   assert.strictEqual(pickCard(draw, 30).done, true);
   assert.ok(pickCard(draw, 40).error);
 });
+
+test('依問題推薦牌陣', () => {
+  const { recommendSpread } = require('../public/data/tarot.js');
+  assert.strictEqual(recommendSpread('').key, 'single');
+  assert.strictEqual(recommendSpread('實習要選 A 公司還是 B 公司？').key, 'choice');
+  assert.strictEqual(recommendSpread('他對我有沒有感覺？').key, 'relationship');
+  assert.strictEqual(recommendSpread('今天要注意什麼？').key, 'single');
+  assert.strictEqual(recommendSpread('我對人生方向很迷惘').key, 'celtic');
+  assert.strictEqual(recommendSpread('這學期的專題會順利嗎？').key, 'three');
+});
+
+test('牌陣結構分析由程式計算', () => {
+  const { analyzeSpread } = require('../lib/tarot');
+  const cups = (rank, reversed) => ({ arcana: 'minor', suit: '聖杯', rank, reversed });
+  const r = analyzeSpread([cups('2', false), cups('5', true), cups('10', true)]);
+  assert.ok(r.facts.some((f) => f.includes('聖杯牌出現 3 張')));
+  assert.ok(r.facts.some((f) => f.includes('逆位有 2／3')));
+  assert.ok(r.facts.some((f) => f.includes('全部都是小阿爾克那')));
+  const r2 = analyzeSpread([cups('5', false), { arcana: 'minor', suit: '寶劍', rank: '5', reversed: false }, { arcana: 'major', reversed: false }]);
+  assert.ok(r2.facts.some((f) => f.includes('「5」出現 2 次')));
+});
+
+test('風格只加在提示詞後面，規則保留', () => {
+  const { PERSONA, withStyle } = require('../lib/prompts');
+  const s = withStyle(PERSONA, 'direct');
+  assert.ok(s.startsWith(PERSONA));
+  assert.match(s, /直白犀利/);
+  assert.match(withStyle(PERSONA, 'unknown'), /溫柔療癒/);
+});

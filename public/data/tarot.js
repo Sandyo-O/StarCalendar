@@ -70,6 +70,8 @@ const FULL_DECK = [...TAROT_DECK, ...MINOR_ARCANA];
 const SPREADS = {
   single: { label: '單張牌｜今日指引', positions: ['當下的訊息'] },
   three: { label: '三張牌｜過去・現在・未來', positions: ['過去', '現在', '未來'] },
+  choice: { label: '二選一｜比較兩個選項', positions: ['目前的狀況', '選擇 A 的發展', '選擇 B 的發展', '你需要注意的事'] },
+  relationship: { label: '關係牌陣｜你與對方', positions: ['你的狀態', '對方的狀態', '兩人之間的關係', '接下來的發展', '給你的建議'] },
   celtic: {
     label: '凱爾特十字｜完整深度解讀',
     positions: [
@@ -79,6 +81,24 @@ const SPREADS = {
     ],
   },
 };
+
+// 依問題推薦牌陣：用關鍵字規則判斷，結果可預期、可測試，也不花 API 費用
+const SPREAD_RULES = [
+  { key: 'choice', words: ['還是', '或是', '哪一個', '哪個好', '選哪', '二選一', '要不要', '該不該', '應不應該'], reason: '你的問題是在選項之間做決定，二選一牌陣能並排比較兩條路' },
+  { key: 'relationship', words: ['感情', '曖昧', '喜歡', '對方', '另一半', '男友', '女友', '伴侶', '復合', '告白', '他對我', '她對我', '朋友關係', '同事關係', '家人'], reason: '你的問題和另一個人有關，關係牌陣會分別看你、對方與兩人之間' },
+  { key: 'single', words: ['今天', '今日', '明天', '這週', '本週', '一句話'], reason: '你的問題聚焦在短時間的提醒，單張牌最直接' },
+  { key: 'celtic', words: ['人生', '整體', '全面', '深入', '未來一年', '迷惘', '方向'], reason: '你的問題涵蓋層面較廣，凱爾特十字可以從多個角度完整分析' },
+];
+
+function recommendSpread(question) {
+  const q = String(question || '').trim();
+  if (!q) return { key: 'single', reason: '沒有特定問題時，用單張牌抽一個今日指引' };
+  // 二選一、關係類的判斷優先於時間詞
+  for (const rule of SPREAD_RULES) {
+    if (rule.words.some((w) => q.includes(w))) return { key: rule.key, reason: rule.reason };
+  }
+  return { key: 'three', reason: '一般問題適合用過去・現在・未來看事情的脈絡' };
+}
 
 function drawCards(spreadKey) {
   const spread = SPREADS[spreadKey] || SPREADS.three;
@@ -95,5 +115,5 @@ function drawCards(spreadKey) {
 
 // 讓後端（Node.js）也能使用同一份牌資料；瀏覽器端不受影響
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { TAROT_DECK, FULL_DECK, SPREADS };
+  module.exports = { TAROT_DECK, FULL_DECK, SPREADS, SUITS, recommendSpread };
 }

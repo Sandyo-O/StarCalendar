@@ -18,6 +18,15 @@
 
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
+      <div class="style-picker">
+        <p class="field-label">選擇你的占卜師（只改變說話風格，解讀依據不變）</p>
+        <div class="style-options" role="radiogroup" aria-label="占卜師風格">
+          <button type="button" class="style-btn active" data-style="gentle" role="radio" aria-checked="true"><span>🕯️</span>溫柔療癒</button>
+          <button type="button" class="style-btn" data-style="rational" role="radio" aria-checked="false"><span>📊</span>理性分析</button>
+          <button type="button" class="style-btn" data-style="direct" role="radio" aria-checked="false"><span>⚡</span>直白犀利</button>
+          <button type="button" class="style-btn" data-style="mystic" role="radio" aria-checked="false"><span>🌙</span>神秘詩意</button>
+        </div>
+      </div>
       <div class="method-grid">
         <button class="method-card" data-method="tarot">
           <span class="method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="1.2" transform="rotate(-8 8.5 12.5)"/><rect x="9" y="4" width="11" height="16" rx="1.2"/></svg></span>
@@ -63,15 +72,18 @@
       <h2 class="view-title">塔羅牌占卜</h2>
 
       <div class="form-block">
+        <label class="field-label">你想問的問題（可留空）</label>
+        <textarea id="tarot-question" placeholder="例如：我這段感情該不該繼續？近期換工作是好時機嗎？"></textarea>
+        <div id="spread-advice" class="spread-advice" aria-live="polite"></div>
+
         <label class="field-label">選擇牌陣</label>
         <div class="spread-options">
           <label><input type="radio" name="spread" value="single" checked> 單張牌（今日指引）</label>
           <label><input type="radio" name="spread" value="three"> 三張牌（過去・現在・未來）</label>
+          <label><input type="radio" name="spread" value="choice"> 二選一（比較兩個選項）</label>
+          <label><input type="radio" name="spread" value="relationship"> 關係牌陣（你與對方）</label>
           <label><input type="radio" name="spread" value="celtic"> 凱爾特十字（完整深度解讀）</label>
         </div>
-
-        <label class="field-label">你想問的問題（可留空）</label>
-        <textarea id="tarot-question" placeholder="例如：我這段感情該不該繼續？近期換工作是好時機嗎？"></textarea>
 
         <button id="btn-draw" class="btn-primary">抽牌</button>
       </div>

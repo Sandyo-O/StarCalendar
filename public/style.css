@@ -596,3 +596,31 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 @media (prefers-reduced-motion: reduce) {
   .flip, .deck-card, .tarot-shuffle .card-back, .dots i { transition: none; animation: none; }
 }
+
+/* 占卜師風格選擇 */
+.style-picker { margin-bottom: 1.4rem; text-align: center; }
+.style-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.style-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 0.7rem 0.4rem; background: var(--bg-panel); color: var(--text-main);
+  border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.style-btn span { font-size: 1.4rem; }
+.style-btn:hover { border-color: var(--accent-dim); }
+.style-btn.active { border-color: var(--accent); background: rgba(201, 172, 124, 0.12); color: var(--accent-soft); }
+@media (max-width: 480px) { .style-options { grid-template-columns: repeat(2, 1fr); } }
+
+/* 牌陣推薦 */
+.spread-advice:empty { display: none; }
+.spread-advice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0.6rem 0 1rem; padding: 0.6rem 0.8rem; font-size: 0.88rem;
+  border: 1px solid var(--accent-dim); border-radius: 8px; background: rgba(201, 172, 124, 0.08);
+}
+.advice-apply { padding: 4px 14px; border: 1px solid var(--accent); background: transparent; color: var(--accent-soft); border-radius: 6px; font: inherit; cursor: pointer; }
+.spread-advice .applied { color: var(--success); font-size: 0.82rem; }
+
+/* 牌陣結構分析 */
+.structure-box { margin-top: 10px; white-space: normal; font-size: 0.88em; }
+.structure-box ul { margin: 6px 0 0; padding-left: 1.2em; }
