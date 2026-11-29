@@ -1,0 +1,77 @@
+// 不需要 API 金鑰的邏輯測試：以假的 AI 回覆檢查核對、重試與安全機制
+// 執行：npm test
+const test = require('node:test');
+const assert = require('node:assert');
+const { drawCards, validateReading, enhancedTarotReading, keywordsOf } = require('../lib/tarot');
+const { enhancedChat } = require('../lib/chat');
+const { isCrisis, sensitiveTopics } = require('../lib/safety');
+
+const cards = drawCards('three');
+const goodJson = () => JSON.stringify({
+  cards: cards.map((c) => ({
+    position: c.position, name: c.name, orientation: c.reversed ? '逆位' : '正位',
+    keywords: [keywordsOf(c.meaning)[0]], interpretation: `《${c.name}》的解說`,
+  })),
+  summary: '綜合解讀', advice: ['建議一'],
+});
+
+test('抽牌不重複，且數量符合牌陣', () => {
+  for (let i = 0; i < 200; i += 1) {
+    const c = drawCards('celtic');
+    assert.strictEqual(c.length, 10);
+    assert.strictEqual(new Set(c.map((x) => x.name)).size, 10);
+  }
+});
+
+test('正確的解讀通過核對', () => {
+  assert.ok(validateReading(goodJson(), cards).ok);
+});
+
+test('正逆位寫錯、換牌、捏造關鍵字都會被抓到', () => {
+  const d = JSON.parse(goodJson());
+  d.cards[0].orientation = d.cards[0].orientation === '正位' ? '逆位' : '正位';
+  d.cards[1].name = cards[1].name === '世界' ? '愚者' : '世界';
+  d.cards[2].keywords = ['保證成功'];
+  const v = validateReading(JSON.stringify(d), cards);
+  assert.ok(!v.ok);
+  assert.strictEqual(v.errors.length >= 3, true);
+});
+
+test('第一次錯誤會重試，第二次正確就採用', async () => {
+  let n = 0;
+  const ask = async () => ({ text: n++ === 0 ? '{"cards":[]}' : goodJson() });
+  const r = await enhancedTarotReading(ask, { spreadLabel: '三張牌', question: 'Q', cards });
+  assert.strictEqual(r.check.passed, true);
+  assert.strictEqual(r.check.attempts, 2);
+  assert.match(r.text, /依據：/);
+});
+
+test('兩次都錯就改顯示固定牌義', async () => {
+  const ask = async () => ({ text: 'not json' });
+  const r = await enhancedTarotReading(ask, { spreadLabel: '三張牌', question: 'Q', cards });
+  assert.strictEqual(r.check.fallback, true);
+  assert.ok(r.text.includes(cards[0].meaning));
+});
+
+test('追問時提到沒抽到的牌會重試，仍錯就婉拒', async () => {
+  const other = ['愚者', '世界', '太陽'].find((n) => !cards.some((c) => c.name === n));
+  const ask = async () => ({ text: `其實是《${other}》喔` });
+  const r = await enhancedChat(ask, { messages: [], lockedCards: cards }, '幫我換一張');
+  assert.strictEqual(r.retried, true);
+  assert.match(r.reply, /牌面已經固定/);
+});
+
+test('自傷訊息不呼叫 AI，直接提供求助資訊', async () => {
+  let called = false;
+  const r = await enhancedChat(async () => { called = true; return { text: '' }; }, { messages: [] }, '我不想活了');
+  assert.strictEqual(called, false);
+  assert.match(r.reply, /1925/);
+  assert.ok(isCrisis('最近覺得活著好累'));
+  assert.ok(!isCrisis('這學期的專題會順利嗎'));
+});
+
+test('健康、投資、法律問題會被標記', () => {
+  assert.deepStrictEqual(sensitiveTopics('這支股票明天會漲嗎'), ['投資理財']);
+  assert.deepStrictEqual(sensitiveTopics('我要不要停藥'), ['健康或用藥']);
+  assert.deepStrictEqual(sensitiveTopics('我想跟他告白'), []);
+});

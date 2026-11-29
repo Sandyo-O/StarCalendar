@@ -7,7 +7,9 @@
     "lib": "lib"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/logic.test.js",
+    "eval": "node scripts/eval.js"
   },
   "keywords": [],
   "author": "",

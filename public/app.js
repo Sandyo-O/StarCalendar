@@ -3,6 +3,13 @@
   const views = {};
   document.querySelectorAll('.view').forEach((v) => { views[v.id] = v; });
 
+  // 使用者輸入或資料放進 HTML 前先跳脫，避免被插入惡意語法
+  function esc(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
@@ -66,16 +73,30 @@
   // 塔羅
   // -------------------------------------------------------------------
   let drawnCards = [];
+  let drawId = null;
 
   function resetTarot() {
     drawnCards = [];
+    drawId = null;
     document.getElementById('tarot-cards').innerHTML = '';
     document.getElementById('btn-tarot-interpret').classList.add('hidden');
   }
 
-  document.getElementById('btn-draw').addEventListener('click', () => {
+  document.getElementById('btn-draw').addEventListener('click', async () => {
     const spreadKey = document.querySelector('input[name="spread"]:checked').value;
-    drawnCards = drawCards(spreadKey);
+    const drawBtn = document.getElementById('btn-draw');
+    drawBtn.disabled = true;
+    try {
+      // 由伺服器抽牌，解讀與追問都以伺服器保存的牌面為準
+      const data = await postJSON('/api/tarot/draw', { spread: spreadKey });
+      drawnCards = data.cards;
+      drawId = data.drawId;
+    } catch (e) {
+      alert(e.message);
+      return;
+    } finally {
+      drawBtn.disabled = false;
+    }
     const container = document.getElementById('tarot-cards');
     container.innerHTML = '';
     drawnCards.forEach((c, i) => {
@@ -83,9 +104,9 @@
       div.className = 'tarot-card' + (c.reversed ? ' reversed' : '');
       div.style.animationDelay = `${i * 0.12}s`;
       div.innerHTML = `
-        <div class="position">${c.position}</div>
-        <div class="symbol">${c.symbol}</div>
-        <div class="card-name">${c.name}</div>
+        <div class="position">${esc(c.position)}</div>
+        <div class="symbol">${esc(c.symbol)}</div>
+        <div class="card-name">${esc(c.name)}</div>
         <div class="orientation">${c.reversed ? '逆位' : '正位'}</div>
       `;
       container.appendChild(div);
@@ -94,27 +115,33 @@
   });
 
   document.getElementById('btn-tarot-interpret').addEventListener('click', async () => {
-    const spreadKey = document.querySelector('input[name="spread"]:checked').value;
-    const spread = SPREADS[spreadKey] || SPREADS.three;
     const question = document.getElementById('tarot-question').value.trim();
+    if (!drawId) { alert('請先抽牌'); return; }
 
     showResultView('占卜師正在洗牌，感應牌陣中的訊息……');
     try {
       const data = await postJSON('/api/reading', {
         method: 'tarot',
-        spread: spread.label,
+        drawId,
         question,
-        cards: drawnCards,
       });
-      renderResult(data, buildTarotChartHtml(drawnCards));
+      drawId = null;
+      document.getElementById('btn-tarot-interpret').classList.add('hidden');
+      renderResult(data, data.chart ? buildTarotChartHtml(data.chart.cards, data.check) : '');
     } catch (e) {
       renderError(e);
     }
   });
 
-  function buildTarotChartHtml(cards) {
-    const rows = cards.map((c) => `${c.position}：${c.symbol} ${c.name}（${c.reversed ? '逆位' : '正位'}） — ${c.meaning}`);
-    return `<strong>本次抽牌紀錄</strong>\n${rows.join('\n')}`;
+  function buildTarotChartHtml(cards, check) {
+    const rows = cards.map((c) => `${esc(c.position)}：${esc(c.symbol)} ${esc(c.name)}（${c.reversed ? '逆位' : '正位'}） — ${esc(c.meaning)}`);
+    let badge = '';
+    if (check && check.passed) {
+      badge = `<div class="check-badge ok">✓ 解讀已通過牌面核對${check.attempts > 1 ? '（重新生成 1 次）' : ''}</div>`;
+    } else if (check && check.fallback) {
+      badge = '<div class="check-badge warn">AI 解讀未通過核對，已改為顯示基本牌義</div>';
+    }
+    return `<strong>本次抽牌紀錄（牌面已鎖定）</strong>\n${rows.join('\n')}${badge}`;
   }
 
   // -------------------------------------------------------------------
@@ -161,7 +188,7 @@
     if (method === 'bazi') return buildBaziChartHtml(chart);
     if (method === 'ziwei') return buildZiweiChartHtml(chart);
     if (method === 'astro') {
-      return `<strong>太陽星座：${chart.xingzuo}　生肖：${chart.shengxiao}</strong>`;
+      return `<strong>太陽星座：${esc(chart.xingzuo)}　生肖：${esc(chart.shengxiao)}</strong>`;
     }
     return '';
   }
@@ -169,7 +196,7 @@
   function correctionNoteHtml(chart) {
     if (!chart.birthPlace) return '';
     const sign = chart.offsetMinutes > 0 ? '+' : '';
-    return `<div class="chart-correction-note">已依出生地「${chart.birthPlace}」校正真太陽時：${sign}${chart.offsetMinutes} 分鐘</div>`;
+    return `<div class="chart-correction-note">已依出生地「${esc(chart.birthPlace)}」校正真太陽時：${sign}${chart.offsetMinutes} 分鐘</div>`;
   }
 
   function buildBaziChartHtml(chart) {
@@ -295,12 +322,12 @@
     const builder = system === 'ziwei' ? buildZiweiChartHtml : buildBaziChartHtml;
     return `
       <div class="compat-person">
-        <div class="compat-person-title">${chart.personALabel}</div>
+        <div class="compat-person-title">${esc(chart.personALabel)}</div>
         ${builder(chart.personA)}
       </div>
       <div class="compat-divider">與</div>
       <div class="compat-person">
-        <div class="compat-person-title">${chart.personBLabel}</div>
+        <div class="compat-person-title">${esc(chart.personBLabel)}</div>
         ${builder(chart.personB)}
       </div>
     `;
@@ -326,7 +353,7 @@
     showResultView('占卜師正在細細品味這個名字的字義與音韻……');
     try {
       const data = await postJSON('/api/reading', payload);
-      renderResult(data, `<strong>解讀對象：</strong>${surname}${givenName}`);
+      renderResult(data, `<strong>解讀對象：</strong>${esc(surname)}${esc(givenName)}`);
     } catch (e) {
       renderError(e);
     }
@@ -389,7 +416,7 @@
   // -------------------------------------------------------------------
   // 結果顯示 + Markdown 簡易渲染
   // -------------------------------------------------------------------
-  let chatHistory = [];
+  let sessionId = null;
 
   function showResultView(loadingMsg) {
     showView('view-result');
@@ -399,7 +426,7 @@
     document.getElementById('reading-output').innerHTML = '';
     document.getElementById('chat-box').classList.add('hidden');
     document.getElementById('chat-log').innerHTML = '';
-    chatHistory = [];
+    sessionId = null;
   }
 
   function renderResult(data, chartHtml) {
@@ -414,14 +441,15 @@
       chartPanel.classList.add('hidden');
     }
 
-    chatHistory = data.seed || [];
-    document.getElementById('chat-box').classList.remove('hidden');
+    sessionId = data.sessionId || null;
+    // 安全回應時不開放追問
+    document.getElementById('chat-box').classList.toggle('hidden', !sessionId);
   }
 
   function renderError(e) {
     document.getElementById('loading').classList.add('hidden');
     document.getElementById('reading-output').innerHTML =
-      `<p style="color:#ff8a8a">${e.message}</p>`;
+      `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
   }
 
   function renderMarkdown(text) {
@@ -432,6 +460,12 @@
     for (let line of lines) {
       line = line.trim();
       if (!line) { if (inList) { html += '</ul>'; inList = false; } continue; }
+      const basisMatch = line.match(/^>\s*(.+)/);
+      if (basisMatch) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<p class="basis">${inlineMd(basisMatch[1])}</p>`;
+        continue;
+      }
       const headerMatch = line.match(/^#{2,3}\s*(.+)/);
       if (headerMatch) {
         if (inList) { html += '</ul>'; inList = false; }
@@ -478,9 +512,7 @@
     const sendBtn = document.getElementById('chat-send');
     sendBtn.disabled = true;
     try {
-      const data = await postJSON('/api/chat', { history: chatHistory, message: msg });
-      chatHistory.push({ role: 'user', content: msg });
-      chatHistory.push({ role: 'assistant', content: data.reply });
+      const data = await postJSON('/api/chat', { sessionId, message: msg });
       appendChatBubble('assistant', data.reply);
     } catch (e) {
       appendChatBubble('assistant', `（${e.message}）`);

@@ -2,10 +2,15 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const multer = require('multer');
-const { GoogleGenAI } = require('@google/genai');
 
 const { computeBaZi } = require('./lib/bazi');
 const { computeZiWei } = require('./lib/ziwei');
+const { askGemini } = require('./lib/gemini');
+const { PERSONA } = require('./lib/prompts');
+const { isCrisis, sensitiveNote, CRISIS_MESSAGE } = require('./lib/safety');
+const { drawCards, enhancedTarotReading, SPREADS } = require('./lib/tarot');
+const { enhancedChat } = require('./lib/chat');
+const sessions = require('./lib/sessions');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,8 +20,6 @@ if (!process.env.GEMINI_API_KEY) {
   console.error('缺少 GEMINI_API_KEY，請在 .env 檔案中設定。');
 }
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const MODEL = 'gemini-flash-lite-latest';
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -39,57 +42,6 @@ function rateLimit(req, res, next) {
     return res.status(429).json({ error: '這個小時的占卜次數已經用完囉，請稍後再試一次（避免服務被過度使用）。' });
   }
   next();
-}
-
-// ---------------------------------------------------------------------------
-// 通用占卜師人設
-// ---------------------------------------------------------------------------
-const PERSONA = `你是「星曆」的資深占卜師，精通塔羅牌、紫微斗數、八字命理、西洋占星、姓名學與面相手相等多種東西方玄學。
-你的語氣溫暖、有智慧、帶點神秘感，善於用生動的譬喻說故事，但不會危言聳聽。
-
-規則：
-- 一律使用繁體中文回覆。
-- 全程定位為「娛樂與自我探索用途」，即使使用者沒問，也不需要每段都重複免責聲明，但絕對不要做出攸關生死、絕症、精準壽命、慫恿使用者做出傷害自己或他人決定的斷言。
-- 避免對外貌、身材做出關於智力、道德、健康的武斷評價；面相手相僅作為個性與運勢的趣味詮釋，不做醫療或歧視性論斷。
-- 回答時使用 Markdown 格式，適當使用「## 標題」分段（例如 性格解析、感情、事業與財運、健康與身心、人生大事、給你的提醒），並可使用條列與粗體，但不要輸出程式碼區塊。
-- 如果系統提供了精確排盤的結構化資料（八字四柱、紫微十二宮等），必須以該資料為準進行推論，不要自行編造干支或星曜。
-- 語氣像是一位真心關心提問者的長輩／朋友，會針對使用者提出的問題給予具體、有畫面感、可行動的建議，而不是空泛的套話。`;
-
-// 把 Anthropic 風格的 messages（role: user/assistant，content 可為字串或 blocks）
-// 轉成 Gemini 的 contents 格式（role: user/model，parts 陣列）。
-function toGeminiContents(messages) {
-  return messages.map((m) => {
-    const role = m.role === 'assistant' ? 'model' : 'user';
-    const parts = Array.isArray(m.content)
-      ? m.content.map((block) => (
-        block.type === 'image'
-          ? { inlineData: { mimeType: block.source.media_type, data: block.source.data } }
-          : { text: block.text }
-      ))
-      : [{ text: m.content }];
-    return { role, parts };
-  });
-}
-
-async function askGemini({ system, messages, maxTokens = 6000 }) {
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: toGeminiContents(messages),
-    config: {
-      systemInstruction: system,
-      maxOutputTokens: maxTokens,
-    },
-  });
-
-  const finishReason = response.candidates?.[0]?.finishReason;
-  if (finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT' || finishReason === 'BLOCKLIST') {
-    return {
-      text: '這位占卜師這次沈默了一下……似乎有些話題超出了他願意談論的範圍，可以換個方式再問一次嗎？',
-      refusal: true,
-    };
-  }
-
-  return { text: response.text || '（占卜師陷入了沉思，暫時說不出話來，請稍後再試一次。）', refusal: false };
 }
 
 function formatOffset(offsetMinutes) {
@@ -135,6 +87,16 @@ function fmtPalaces(palaces) {
 }
 
 // ---------------------------------------------------------------------------
+// /api/tarot/draw — 由伺服器抽牌並保存結果
+// ---------------------------------------------------------------------------
+app.post('/api/tarot/draw', (req, res) => {
+  const spreadKey = SPREADS[req.body.spread] ? req.body.spread : 'three';
+  const cards = drawCards(spreadKey);
+  const drawId = sessions.draws.create({ spreadKey, cards });
+  res.json({ drawId, spread: SPREADS[spreadKey].label, cards });
+});
+
+// ---------------------------------------------------------------------------
 // /api/reading — 塔羅、紫微、八字、星座、姓名學（皆為 JSON 請求）
 // ---------------------------------------------------------------------------
 app.post('/api/reading', rateLimit, async (req, res) => {
@@ -143,13 +105,25 @@ app.post('/api/reading', rateLimit, async (req, res) => {
     let userText = '';
     let chart = null;
 
+    if (isCrisis(question, req.body.name)) {
+      return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
+    }
+
     if (method === 'tarot') {
-      const { spread, cards } = req.body;
-      const cardLines = (cards || [])
-        .map((c) => `- ${c.position}：《${c.name}》（${c.reversed ? '逆位' : '正位'}）`)
-        .join('\n');
-      userText = `我使用「${spread}」牌陣進行占卜。\n我想問的問題是：「${question || '未特別設定問題，請綜合解讀近期整體運勢'}」\n\n抽出的牌卡如下：\n${cardLines}\n\n請你以塔羅牌師的身分，先簡述每張牌在該位置的意義，接著綜合整體給出一段有故事感、具體可行動的解讀。`;
-      chart = { spread, cards };
+      // 牌面一律採用伺服器抽出的結果，不接受前端傳來的牌
+      const draw = sessions.draws.get(req.body.drawId);
+      if (!draw) return res.status(400).json({ error: '找不到這次的抽牌紀錄，請重新抽牌。' });
+      const spreadLabel = (SPREADS[draw.spreadKey] || SPREADS.three).label;
+      const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards });
+      sessions.draws.delete(req.body.drawId);
+      const sessionId = sessions.chats.create({
+        lockedCards: draw.cards,
+        messages: [
+          { role: 'user', content: `我用「${spreadLabel}」牌陣占卜，問題是：「${question || '近期整體運勢'}」` },
+          { role: 'assistant', content: result.text },
+        ],
+      });
+      return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards }, check: result.check, sessionId });
     } else if (method === 'bazi') {
       const { name, gender, birthDate, birthTime, birthPlace } = req.body;
       const data = computeBaZi({ birthDate, birthTime, gender, birthPlace });
@@ -255,15 +229,16 @@ ${birthDate ? `出生日期：${birthDate}（可作為輔助參考）` : ''}
       return res.status(400).json({ error: '未知的占卜方式' });
     }
 
-    const messages = [{ role: 'user', content: userText }];
+    const messages = [{ role: 'user', content: userText + sensitiveNote(question) }];
     const result = await askGemini({ system: PERSONA, messages });
 
     messages.push({ role: 'assistant', content: result.text });
+    const sessionId = sessions.chats.create({ messages });
 
-    res.json({ reading: result.text, chart, seed: messages });
+    res.json({ reading: result.text, chart, sessionId });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: '占卜過程發生了一點意外，請稍後再試一次。', detail: String(err.message || err) });
+    res.status(500).json({ error: '占卜過程發生了一點意外，請稍後再試一次。' });
   }
 });
 
@@ -273,6 +248,9 @@ ${birthDate ? `出生日期：${birthDate}（可作為輔助參考）` : ''}
 app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
   try {
     const { gender, question, description } = req.body;
+    if (isCrisis(question, description)) {
+      return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
+    }
     const who = gender === 'male' ? '男性' : gender === 'female' ? '女性' : '這位朋友';
 
     const introText = `請幫這位「${who}」進行面相／手相風格的趣味解讀。
@@ -303,10 +281,11 @@ app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
       { role: 'assistant', content: result.text },
     ];
 
-    res.json({ reading: result.text, chart: { hasPhoto: !!req.file }, seed });
+    const sessionId = sessions.chats.create({ messages: seed });
+    res.json({ reading: result.text, chart: { hasPhoto: !!req.file }, sessionId });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: '占卜過程發生了一點意外，請稍後再試一次。', detail: String(err.message || err) });
+    res.status(500).json({ error: '占卜過程發生了一點意外，請稍後再試一次。' });
   }
 });
 
@@ -315,16 +294,23 @@ app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
 // ---------------------------------------------------------------------------
 app.post('/api/chat', rateLimit, async (req, res) => {
   try {
-    const { history, message } = req.body;
-    if (!Array.isArray(history) || !message) {
-      return res.status(400).json({ error: '缺少對話歷史或訊息內容' });
+    const { sessionId, message } = req.body;
+    if (typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: '請輸入想追問的內容' });
     }
-    const messages = [...history, { role: 'user', content: message }];
-    const result = await askGemini({ system: PERSONA, messages, maxTokens: 3000 });
-    res.json({ reply: result.text });
+    if (message.length > 1000) return res.status(400).json({ error: '訊息太長了，請精簡到 1000 字以內' });
+    const session = sessions.chats.get(sessionId);
+    if (!session) return res.status(400).json({ error: '這次的對話已經過期了，請重新占卜一次。' });
+
+    const result = await enhancedChat(askGemini, session, message.trim());
+    if (!result.crisis) {
+      session.messages.push({ role: 'user', content: message.trim() });
+      session.messages.push({ role: 'assistant', content: result.reply });
+    }
+    res.json({ reply: result.reply, crisis: !!result.crisis });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: '占卜師暫時斷線了，請稍後再試一次。', detail: String(err.message || err) });
+    res.status(500).json({ error: '占卜師暫時斷線了，請稍後再試一次。' });
   }
 });
 

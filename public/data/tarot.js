@@ -91,3 +91,8 @@ function drawCards(spreadKey) {
   }
   return drawn;
 }
+
+// 讓後端（Node.js）也能使用同一份牌資料；瀏覽器端不受影響
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TAROT_DECK, FULL_DECK, SPREADS };
+}

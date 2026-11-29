@@ -440,3 +440,19 @@ textarea { min-height: 70px; resize: vertical; }
   .name-row { grid-template-columns: 1fr; }
   .site-title { font-size: 1.5rem; letter-spacing: 0.16em; }
 }
+
+/* 加強版：解讀依據與核對標示 */
+.basis {
+  font-size: 0.85em;
+  opacity: 0.8;
+  border-left: 3px solid rgba(255, 215, 128, 0.6);
+  padding-left: 10px;
+  margin-top: -4px;
+}
+.check-badge {
+  margin-top: 10px;
+  font-size: 0.9em;
+  font-weight: bold;
+}
+.check-badge.ok { color: #8fe3a5; }
+.check-badge.warn { color: #ffc27a; }
