@@ -59,10 +59,12 @@
   .st.done { color: var(--good); } .st.wip { color: var(--warn); }
   @media print {
     body { background: #fff; color: #000; }
-    main > *:not(#final-panel) { display: none !important; }
-    #final-panel { border: none; background: #fff; }
-    #final-panel .actions { display: none; }
+    main > *:not(#case) { display: none !important; }
+    #case > *:not(#final-panel) { display: none !important; }
+    #final-panel { border: none; background: #fff; color: #000; padding: 0; }
+    #final-panel .actions, #pdf-err { display: none !important; }
     .reading h3 { color: #000; }
+    .reading .basis { color: #444; opacity: 1; }
   }
 </style>
 </head>
@@ -126,10 +128,13 @@
       <div id="final-meta" class="qc-note"></div>
       <div class="reading" id="final-body"></div>
       <div id="final-note"></div>
-      <div class="actions"><button id="btn-print" class="ghost">列印／另存 PDF</button></div>
+      <div class="actions"><button id="btn-pdf">下載 PDF</button><button id="btn-print" class="ghost">列印</button></div>
+      <div id="pdf-err" class="err"></div>
     </section>
   </div>
 </main>
+<script src="/vendor/html2pdf.bundle.min.js"></script>
+<script src="/report-pdf.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -159,6 +164,7 @@
   const METHOD = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學' };
   let code = '';
   let current = null;
+  let lastReview = null;
 
   // ---------- 案件列表（存在這台裝置的瀏覽器） ----------
   const CASE_KEY = 'starpath-pro-cases';
@@ -189,6 +195,7 @@
   renderCases();
 
   function showFinal(review) {
+    lastReview = review;
     $('final-panel').classList.remove('hidden');
     $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
     $('final-body').innerHTML = md(review.editedText);
@@ -261,6 +268,33 @@
     } finally { $('btn-confirm').disabled = false; }
   });
   $('btn-print').addEventListener('click', () => window.print());
+  $('btn-pdf').addEventListener('click', async () => {
+    if (!current || !lastReview) return;
+    $('pdf-err').textContent = '';
+    $('btn-pdf').disabled = true; $('btn-pdf').textContent = '產生中…';
+    try {
+      const ck = current.check || {};
+      const qc = current.method === 'tarot'
+        ? `<strong>AI 解讀品質檢查紀錄</strong>：${(ck.items || []).map((t) => `${t}（${ck.passed ? '通過' : '未通過'}）`).join('、')}；詮釋是否合理由服務者審閱。${(ck.rejected || []).filter((e) => e.length).map((e, i) => `<br>第 ${i + 1} 次生成被退回：${esc(e.join('；'))}`).join('')}`
+        : '<strong>AI 解讀品質檢查紀錄</strong>：命盤由程式計算，AI 解讀尚未自動核對，已由服務者審閱。';
+      const cards = current.cards ? current.cards.map((c) => `${c.position}：${c.name}（${c.reversed ? '逆位' : '正位'}）`).join('、') : '';
+      await window.StarPathPDF.download({
+        title: '命理諮詢正式報告',
+        metaRows: [
+          ['占卜方式', `${METHOD[current.method] || current.method}${current.spread ? `・${current.spread}` : ''}`],
+          ['提問', current.question || '（未填寫，綜合運勢）'],
+          ...(cards ? [['抽牌結果', cards]] : []),
+          ['確認時間', new Date(lastReview.confirmedAt).toLocaleString('zh-TW', { hour12: false })],
+        ],
+        bodyHtml: md(lastReview.editedText),
+        note: lastReview.note,
+        appendixHtml: qc,
+        filename: `StarPath_Report_${new Date(lastReview.confirmedAt).toLocaleDateString('sv-SE')}.pdf`,
+      });
+    } catch (e) {
+      $('pdf-err').textContent = e.message;
+    } finally { $('btn-pdf').disabled = false; $('btn-pdf').textContent = '下載 PDF'; }
+  });
 })();
 </script>
 </body>

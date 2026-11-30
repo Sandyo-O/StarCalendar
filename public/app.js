@@ -650,6 +650,38 @@
     return el ? el.value.trim() : '';
   }
 
+  // 正式報告（消費者端）與 PDF 下載
+  function finalReportHtml(review) {
+    return `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(review.editedText)}${
+      review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(review.note)}</div>` : ''}
+      <div class="final-actions"><button type="button" class="advice-apply" data-act="pdf">下載 PDF</button><span class="pdf-err"></span></div></div>`;
+  }
+  function bindPdf(container, review, meta) {
+    const btn = container.querySelector('[data-act="pdf"]');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const errEl = container.querySelector('.pdf-err');
+      errEl.textContent = '';
+      btn.disabled = true; btn.textContent = '產生中…';
+      try {
+        if (!window.StarPathPDF) throw new Error('PDF 元件還在載入，請稍候再試');
+        await window.StarPathPDF.download({
+          title: '命理諮詢正式報告',
+          metaRows: [
+            ['占卜方式', METHOD_NAME[meta && meta.method] || '解讀報告'],
+            ['提問', (meta && meta.question) || '（未填寫，綜合運勢）'],
+            ['確認時間', new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })],
+          ],
+          bodyHtml: renderMarkdown(review.editedText),
+          note: review.note,
+          filename: `StarPath_Report_${new Date(review.confirmedAt).toLocaleDateString('sv-SE')}.pdf`,
+        });
+      } catch (e) {
+        errEl.textContent = e.message;
+      } finally { btn.disabled = false; btn.textContent = '下載 PDF'; }
+    });
+  }
+
   // ---------- 我的分享報告（紀錄存在這台裝置的瀏覽器） ----------
   const MY_KEY = 'starpath-my-shares';
   const METHOD_NAME = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學' };
@@ -701,8 +733,9 @@
         if (a === 'copy') { try { await navigator.clipboard.writeText(x.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = x.code; } }
         if (a === 'revoke') { try { await postJSON('/api/reports/revoke', { reportId: x.reportId, ownerToken: x.ownerToken }); renderMyShares(); } catch (err) { alert(err.message); } }
         if (a === 'view') {
-          row.querySelector('.my-share-final').innerHTML = `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(s.review.editedText)}${
-            s.review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(s.review.note)}</div>` : ''}</div>`;
+          const box = row.querySelector('.my-share-final');
+          box.innerHTML = finalReportHtml(s.review);
+          bindPdf(box, s.review, x);
         }
       };
     });
@@ -725,8 +758,8 @@
     }
     if (s.review) {
       box.innerHTML = '<span class="share-state done">✓ 命理服務者已完成審閱，正式報告如下</span>';
-      final.innerHTML = `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(s.review.editedText)}${
-        s.review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(s.review.note)}</div>` : ''}</div>`;
+      final.innerHTML = finalReportHtml(s.review);
+      bindPdf(final, s.review, lastReportMeta);
       clearInterval(shareTimer);
       return;
     }
