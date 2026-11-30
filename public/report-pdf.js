@@ -3,7 +3,8 @@
 (function () {
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function build({ title, metaRows = [], bodyHtml = '', note = '', appendixHtml = '' }) {
+  const DEFAULT_FOOT = '本報告由 AI 產生草稿、經命理服務者審閱確認。';
+  function build({ title, metaRows = [], bodyHtml = '', note = '', appendixHtml = '', foot = DEFAULT_FOOT }) {
     const el = document.createElement('div');
     el.innerHTML = `
       <style>
@@ -28,7 +29,7 @@
         ${bodyHtml}
         ${note ? `<div class="note"><strong>服務者備註：</strong>${esc(note)}</div>` : ''}
         ${appendixHtml ? `<div class="appendix">${appendixHtml}</div>` : ''}
-        <div class="foot">本報告由 AI 產生草稿、經命理服務者審閱確認。占卜內容僅供娛樂與自我反思參考，不構成醫療、法律或投資建議。產生時間：${esc(new Date().toLocaleString('zh-TW', { hour12: false }))}</div>
+        <div class="foot">${esc(foot)}占卜內容僅供娛樂與自我反思參考，不構成醫療、法律或投資建議。產生時間：${esc(new Date().toLocaleString('zh-TW', { hour12: false }))}</div>
       </div>`;
     return el;
   }

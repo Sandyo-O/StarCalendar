@@ -133,14 +133,33 @@ app.post('/api/reports/status', (req, res) => {
   res.json(s);
 });
 
-app.post('/api/pro/open', rateLimit, (req, res) => {
+// 服務者通行碼：只有持有通行碼的服務者能開啟與確認報告，避免消費者用自己的分享碼假冒服務者
+// 在環境變數 PRO_ACCESS_CODE 設定；未設定時工作台無法使用
+const crypto = require('crypto');
+function proAuthorized(req) {
+  const expected = process.env.PRO_ACCESS_CODE;
+  const given = String(req.get('x-pro-code') || '');
+  if (!expected || !given) return false;
+  const a = crypto.createHash('sha256').update(expected).digest();
+  const b = crypto.createHash('sha256').update(given).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+function requirePro(req, res, next) {
+  if (!process.env.PRO_ACCESS_CODE) return res.status(503).json({ error: '伺服器尚未設定服務者通行碼（PRO_ACCESS_CODE）' });
+  if (!proAuthorized(req)) return res.status(401).json({ error: '服務者通行碼錯誤' });
+  next();
+}
+
+app.post('/api/pro/login', rateLimit, requirePro, (req, res) => res.json({ ok: true }));
+
+app.post('/api/pro/open', rateLimit, requirePro, (req, res) => {
   const f = reports.open(req.body.code);
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者開啟報告');
   res.json({ report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
 });
 
-app.post('/api/pro/review', (req, res) => {
+app.post('/api/pro/review', requirePro, (req, res) => {
   const editedText = String(req.body.editedText || '').slice(0, 20000);
   const note = String(req.body.note || '').slice(0, 2000);
   if (!editedText.trim()) return res.status(400).json({ error: '正式報告內容不可空白' });

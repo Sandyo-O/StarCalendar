@@ -609,6 +609,7 @@
     document.getElementById('share-output').innerHTML = '';
     document.getElementById('btn-share').disabled = false;
     clearInterval(shareTimer);
+    lastReading = { text: data.reading, chart: data.chart, check: data.check };
     document.getElementById('drink-output').classList.add('hidden');
     document.getElementById('drink-output').innerHTML = '';
     document.getElementById('btn-drink').disabled = false;
@@ -745,6 +746,38 @@
   // ---------- 雙端流程：分享報告給命理服務者 ----------
   let shareTimer = null;
   let shareInfo = null;
+  let lastReading = null;
+
+  // 下載 AI 解讀報告（尚未經服務者審閱）
+  document.getElementById('btn-download-reading').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const errEl = document.getElementById('download-err');
+    errEl.textContent = '';
+    if (!lastReading) return;
+    btn.disabled = true; btn.textContent = '產生中…';
+    try {
+      if (!window.StarPathPDF) throw new Error('PDF 元件還在載入，請稍候再試');
+      const meta = lastReportMeta || {};
+      const cards = lastReading.chart && lastReading.chart.cards
+        ? lastReading.chart.cards.map((c) => `${c.position}：${c.name}（${c.reversed ? '逆位' : '正位'}）`).join('、') : '';
+      const ck = lastReading.check;
+      await window.StarPathPDF.download({
+        title: 'AI 解讀報告',
+        metaRows: [
+          ['占卜方式', METHOD_NAME[meta.method] || '解讀報告'],
+          ['提問', meta.question || '（未填寫，綜合運勢）'],
+          ...(cards ? [['抽牌結果', cards]] : []),
+          ['產生時間', new Date().toLocaleString('zh-TW', { hour12: false })],
+        ],
+        bodyHtml: renderMarkdown(lastReading.text),
+        appendixHtml: ck && ck.items ? `<strong>AI 解讀品質檢查</strong>：${ck.items.map((t) => `${esc(t)}（${ck.passed ? '通過' : '未通過'}）`).join('、')}；詮釋是否合理需自行或請專業人士判斷。` : '',
+        foot: '本報告由 AI 產生，尚未經命理服務者審閱。',
+        filename: `StarPath_AI_Reading_${new Date().toLocaleDateString('sv-SE')}.pdf`,
+      });
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally { btn.disabled = false; btn.textContent = '⬇ 下載這份報告 PDF'; }
+  });
 
   function renderShareStatus(s) {
     const box = document.getElementById('share-status');
@@ -789,7 +822,7 @@
             <button type="button" id="btn-revoke" class="advice-apply danger">撤銷授權</button>
           </div>
           <div id="share-status" class="share-status"></div>
-          <p class="share-hint">服務者只能看到這一份報告；分享期限 ${esc(shareInfo.days)} 天，至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。服務者入口：<a href="/pro.html" target="_blank" rel="noopener">命理服務者工作台</a></p>
+          <p class="share-hint">服務者只能看到這一份報告；分享期限 ${esc(shareInfo.days)} 天，至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。</p>
         </div>
         <div id="share-final"></div>`;
       document.getElementById('btn-copy-code').addEventListener('click', async (e) => {

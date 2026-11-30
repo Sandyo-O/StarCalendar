@@ -59,7 +59,7 @@
   .st.done { color: var(--good); } .st.wip { color: var(--warn); }
   @media print {
     body { background: #fff; color: #000; }
-    main > *:not(#case) { display: none !important; }
+    main > *:not(#workbench), #workbench > *:not(#case) { display: none !important; }
     #case > *:not(#final-panel) { display: none !important; }
     #final-panel { border: none; background: #fff; color: #000; padding: 0; }
     #final-panel .actions, #pdf-err { display: none !important; }
@@ -71,8 +71,19 @@
 <body>
 <main>
   <h1>命理服務者工作台<span class="demo">展示模式</span></h1>
-  <p class="lead">輸入消費者提供的分享碼，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版未實作服務者帳號與身分驗證；AI 原始報告與服務者修改版本分開保存。</p>
+  <p class="lead">輸入消費者提供的分享碼，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版以共用的服務者通行碼驗證身分，尚未實作個人帳號；AI 原始報告與服務者修改版本分開保存。</p>
 
+  <section class="panel" id="login-panel">
+    <h2>服務者登入</h2>
+    <p class="qc-note" style="margin:0 0 10px">請輸入平台核發的服務者通行碼。消費者無法使用此頁面修改報告。</p>
+    <div class="open-row">
+      <input id="pro-code" type="password" placeholder="服務者通行碼" autocomplete="current-password" aria-label="服務者通行碼" style="text-transform:none;letter-spacing:normal">
+      <button id="btn-login">登入</button>
+    </div>
+    <div id="login-err" class="err"></div>
+  </section>
+
+  <div id="workbench" class="hidden">
   <section class="panel">
     <h2>開啟諮詢案件</h2>
     <div class="open-row">
@@ -132,6 +143,7 @@
       <div id="pdf-err" class="err"></div>
     </section>
   </div>
+  </div>
 </main>
 <script src="/vendor/html2pdf.bundle.min.js"></script>
 <script src="/report-pdf.js"></script>
@@ -155,8 +167,10 @@
     if (list) html += '</ul>';
     return html;
   }
+  let proCode = '';
+  try { proCode = sessionStorage.getItem('starpath-pro-code') || ''; } catch (_) { /* 略過 */ }
   async function post(url, body) {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pro-Code': proCode }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || '發生錯誤');
     return data;
@@ -193,6 +207,22 @@
     $('btn-open').click();
   });
   renderCases();
+
+  // ---------- 服務者登入 ----------
+  async function tryLogin(silent) {
+    try {
+      await post('/api/pro/login', {});
+      try { sessionStorage.setItem('starpath-pro-code', proCode); } catch (_) { /* 略過 */ }
+      $('login-panel').classList.add('hidden');
+      $('workbench').classList.remove('hidden');
+    } catch (e) {
+      try { sessionStorage.removeItem('starpath-pro-code'); } catch (_) { /* 略過 */ }
+      if (!silent) $('login-err').textContent = e.message;
+    }
+  }
+  $('btn-login').addEventListener('click', () => { $('login-err').textContent = ''; proCode = $('pro-code').value; tryLogin(false); });
+  $('pro-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-login').click(); });
+  if (proCode) tryLogin(true);
 
   function showFinal(review) {
     lastReview = review;
