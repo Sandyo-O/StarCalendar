@@ -115,8 +115,8 @@ app.post('/api/reports/share', (req, res) => {
   const session = sessions.chats.get(req.body.sessionId);
   if (!session || !session.report) return res.status(400).json({ error: '這次的解讀已經過期或無法分享，請重新占卜。' });
   if (session.shared) return res.json(session.shared);
-  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() });
-  session.shared = { reportId: r.id, code: r.code, ownerToken: r.ownerToken, expiresAt: r.expiresAt };
+  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() }, req.body.days);
+  session.shared = { reportId: r.id, code: r.code, ownerToken: r.ownerToken, days: r.days, expiresAt: r.expiresAt };
   metrics.share('建立分享碼');
   res.json(session.shared);
 });
@@ -137,7 +137,7 @@ app.post('/api/pro/open', rateLimit, (req, res) => {
   const f = reports.open(req.body.code);
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者開啟報告');
-  res.json({ report: f.report.snapshot, review: f.report.review });
+  res.json({ report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
 });
 
 app.post('/api/pro/review', (req, res) => {

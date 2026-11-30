@@ -157,3 +157,13 @@ test('報告分享：分享碼雜湊保存、可開啟、可審閱、撤銷後�
   assert.strictEqual(reports.revoke(r.id, r.ownerToken), true);
   assert.match(reports.open(r.code).error, /撤銷/);
 });
+
+test('分享期限只接受 1、3、7 天', () => {
+  const reports = require('../lib/reports');
+  assert.strictEqual(reports.create({ reading: 'x' }, 1).days, 1);
+  assert.strictEqual(reports.create({ reading: 'x' }, 3).days, 3);
+  assert.strictEqual(reports.create({ reading: 'x' }, 999).days, 7);
+  const r = reports.create({ reading: 'x' }, 1);
+  const hours = (Date.parse(r.expiresAt) - Date.now()) / 3600000;
+  assert.ok(hours > 23.9 && hours <= 24);
+});

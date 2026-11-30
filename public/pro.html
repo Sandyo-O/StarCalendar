@@ -50,6 +50,13 @@
   .final-head { color: var(--good); font-weight: 600; }
   pre { white-space: pre-wrap; font-size: .78rem; color: var(--dim); background: #12141a; padding: 10px; border-radius: 6px; max-height: 260px; overflow: auto; }
   details summary { cursor: pointer; color: var(--accent-soft); font-size: .88rem; }
+  .case-list { display: grid; gap: 6px; margin-top: 10px; }
+  .case-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; background: var(--panel-alt); border-radius: 8px; cursor: pointer; border: 1px solid transparent; text-align: left; color: var(--text); font-weight: 400; }
+  .case-item:hover { border-color: var(--accent); }
+  .case-item .q { font-size: .92rem; }
+  .case-item .m { font-size: .78rem; color: var(--dim); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .case-item .st { font-size: .8rem; grid-row: span 2; }
+  .st.done { color: var(--good); } .st.wip { color: var(--warn); }
   @media print {
     body { background: #fff; color: #000; }
     main > *:not(#final-panel) { display: none !important; }
@@ -71,6 +78,13 @@
       <button id="btn-open">開啟報告</button>
     </div>
     <div id="open-err" class="err"></div>
+  </section>
+
+  <section class="panel" id="cases-panel">
+    <h2>案件列表</h2>
+    <input id="search" placeholder="搜尋分享碼、提問或占卜方式" aria-label="搜尋案件">
+    <div id="cases" class="case-list"></div>
+    <p class="qc-note">列表只存在這台裝置的瀏覽器；分享碼過期或被消費者撤銷後就無法再開啟。</p>
   </section>
 
   <div id="case" class="hidden">
@@ -146,6 +160,34 @@
   let code = '';
   let current = null;
 
+  // ---------- 案件列表（存在這台裝置的瀏覽器） ----------
+  const CASE_KEY = 'starpath-pro-cases';
+  const loadCases = () => { try { return JSON.parse(localStorage.getItem(CASE_KEY) || '[]'); } catch (_) { return []; } };
+  const storeCases = (list) => { try { localStorage.setItem(CASE_KEY, JSON.stringify(list.slice(0, 100))); } catch (_) { /* 略過 */ } };
+  function upsertCase(c) {
+    const list = loadCases().filter((x) => x.code !== c.code);
+    list.unshift(c); storeCases(list); renderCases();
+  }
+  function renderCases() {
+    const q = $('search').value.trim().toLowerCase();
+    const list = loadCases().filter((c) => !q || [c.code, c.question, METHOD[c.method] || c.method].join(' ').toLowerCase().includes(q));
+    $('cases').innerHTML = list.length
+      ? list.map((c) => `<button type="button" class="case-item" data-code="${esc(c.code)}">
+          <span class="q">${esc(METHOD[c.method] || c.method)}｜${esc(c.question || '（未填寫問題）')}</span>
+          <span class="st ${c.confirmedAt ? 'done' : 'wip'}">${c.confirmedAt ? '✓ 已確認' : '審閱中'}</span>
+          <span class="m">${esc(c.code)}・開啟於 ${esc(new Date(c.openedAt).toLocaleString('zh-TW', { hour12: false }))}</span>
+        </button>`).join('')
+      : `<p class="qc-note">${q ? '找不到符合的案件' : '尚無案件，請輸入分享碼開啟第一份報告'}</p>`;
+  }
+  $('search').addEventListener('input', renderCases);
+  $('cases').addEventListener('click', (e) => {
+    const b = e.target.closest('.case-item');
+    if (!b) return;
+    $('code').value = b.dataset.code;
+    $('btn-open').click();
+  });
+  renderCases();
+
   function showFinal(review) {
     $('final-panel').classList.remove('hidden');
     $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
@@ -193,6 +235,9 @@
     try {
       const d = await post('/api/pro/open', { code });
       render(d.report, d.review);
+      const prev = loadCases().find((x) => x.code === code.toUpperCase());
+      upsertCase({ code: code.toUpperCase(), method: d.report.method, question: d.report.question, openedAt: prev ? prev.openedAt : Date.now(), confirmedAt: d.review ? d.review.confirmedAt : null, expiresAt: d.expiresAt });
+      $('meta').insertAdjacentHTML('beforeend', `<dt>分享期限</dt><dd>${esc(new Date(d.expiresAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`);
     } catch (e) {
       $('case').classList.add('hidden');
       $('open-err').textContent = e.message;
@@ -208,6 +253,8 @@
     try {
       const d = await post('/api/pro/review', { code, editedText: $('edited').value, note: $('note').value });
       showFinal(d.review);
+      const c = loadCases().find((x) => x.code === code.toUpperCase());
+      if (c) upsertCase({ ...c, confirmedAt: d.review.confirmedAt });
       $('final-panel').scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
       $('review-err').textContent = e.message;

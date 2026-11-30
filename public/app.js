@@ -25,6 +25,7 @@
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
+    if (id === 'view-select') renderMyShares();
     // 選完算命方式後，把風格選擇放到該頁表單的最上方
     const firstForm = views[id].querySelector('.form-block');
     const picker = document.querySelector('.style-picker');
@@ -67,6 +68,7 @@
   document.querySelectorAll('.method-card').forEach((card) => {
     card.addEventListener('click', () => {
       const method = card.dataset.method;
+      lastMethod = method;
       if (method === 'tarot') {
         resetTarot();
         showView('view-tarot');
@@ -281,10 +283,12 @@
       badge = '<div class="check-badge warn">AI 解讀未通過核對，已改為顯示基本牌義</div>';
     }
     if (check && check.items) {
-      const items = check.items.map((t) => `<li>${check.passed ? '✓' : '・'} ${esc(t)}</li>`).join('');
+      const rows = check.items.map((t) => `<div class="qc-row"><span>${esc(t)}</span><span class="${check.passed ? 'qc-ok' : 'qc-no'}">${check.passed ? '✓ 通過' : '未通過'}</span></div>`).join('');
       const rejected = (check.rejected || []).filter((e) => e.length)
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次生成被退回：${errs.map(esc).join('；')}</p>`).join('');
-      badge += `<details class="check-detail"><summary>查看核對項目</summary><ul>${items}</ul>${rejected}</details>`;
+      badge += `<details class="check-detail" open><summary>AI 解讀品質檢查報告</summary><div class="qc-list">${rows}
+        <div class="qc-row"><span>詮釋是否合理、是否符合你的情境</span><span class="qc-manual">需人工判斷</span></div></div>${rejected}
+        <p class="qc-note">「通過」代表解讀與抽到的牌、牌義資料一致，不代表解讀內容一定正確。需要專業意見時，可以把報告分享給命理服務者審閱。</p></details>`;
     }
     const structure = (chartStructure && chartStructure.facts.length)
       ? `<div class="structure-box"><strong>牌陣結構分析（程式計算）</strong><ul>${chartStructure.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`
@@ -591,6 +595,7 @@
     }
 
     sessionId = data.sessionId || null;
+    lastReportMeta = { method: currentMethodForShare(), question: currentQuestionForShare() };
     // 塔羅才提供對照示範
     const isTarot = !!(data.chart && data.chart.cards && data.check);
     // 對照按鈕只在展示模式（網址加上 ?demo=1）顯示，一般使用者看不到
@@ -637,6 +642,73 @@
     }
   });
 
+  let lastMethod = null;
+  function currentMethodForShare() { return lastMethod; }
+  function currentQuestionForShare() {
+    const ids = { tarot: 'tarot-question', bazi: 'birth-question', ziwei: 'birth-question', astro: 'birth-question', compat: 'compat-question', name: 'name-question' };
+    const el = ids[lastMethod] && document.getElementById(ids[lastMethod]);
+    return el ? el.value.trim() : '';
+  }
+
+  // ---------- 我的分享報告（紀錄存在這台裝置的瀏覽器） ----------
+  const MY_KEY = 'starpath-my-shares';
+  const METHOD_NAME = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學' };
+  let lastReportMeta = null;
+  function loadMyShares() {
+    try { return JSON.parse(localStorage.getItem(MY_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function storeMyShares(list) {
+    try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0, 30))); } catch (_) { /* 無法保存時略過 */ }
+  }
+  function saveMyShare(info) {
+    const list = loadMyShares().filter((x) => x.reportId !== info.reportId);
+    list.unshift({ reportId: info.reportId, ownerToken: info.ownerToken, code: info.code, expiresAt: info.expiresAt, createdAt: new Date().toISOString(), ...(lastReportMeta || {}) });
+    storeMyShares(list);
+    renderMyShares();
+  }
+  async function renderMyShares() {
+    const list = loadMyShares();
+    const box = document.getElementById('my-shares');
+    document.getElementById('my-shares-count').textContent = list.length;
+    box.classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    const el = document.getElementById('my-shares-list');
+    el.innerHTML = list.map((x, i) => `<div class="my-share" data-i="${i}">
+        <div class="my-share-head"><strong>${esc(METHOD_NAME[x.method] || '解讀報告')}</strong>　${esc(x.question || '（未填寫問題）')}</div>
+        <div class="my-share-meta">${esc(x.code)}・建立於 ${esc(new Date(x.createdAt).toLocaleString('zh-TW', { hour12: false }))}</div>
+        <div class="my-share-status">查詢中……</div>
+        <div class="my-share-actions"></div>
+        <div class="my-share-final"></div>
+      </div>`).join('');
+    list.forEach(async (x, i) => {
+      const row = el.querySelector(`.my-share[data-i="${i}"]`);
+      const st = row.querySelector('.my-share-status');
+      const act = row.querySelector('.my-share-actions');
+      let s;
+      try { s = await postJSON('/api/reports/status', { reportId: x.reportId, ownerToken: x.ownerToken }); } catch (_) { s = null; }
+      const remove = '<button type="button" class="advice-apply" data-act="remove">移除紀錄</button>';
+      if (!s) { st.innerHTML = '<span class="share-state off">已失效（已過期或伺服器已重新啟動）</span>'; act.innerHTML = remove; }
+      else if (s.revoked) { st.innerHTML = '<span class="share-state off">已撤銷授權</span>'; act.innerHTML = remove; }
+      else if (s.expired) { st.innerHTML = '<span class="share-state off">分享已過期</span>'; act.innerHTML = remove; }
+      else {
+        st.innerHTML = s.review ? '<span class="share-state done">✓ 服務者已完成審閱</span>'
+          : (s.opened ? '<span class="share-state wait">服務者審閱中</span>' : '<span class="share-state wait">等待服務者開啟</span>');
+        act.innerHTML = `${s.review ? '<button type="button" class="advice-apply" data-act="view">查看正式報告</button>' : ''}<button type="button" class="advice-apply" data-act="copy">複製分享碼</button><button type="button" class="advice-apply danger" data-act="revoke">撤銷授權</button>`;
+      }
+      act.onclick = async (e) => {
+        const a = e.target.closest('button')?.dataset.act;
+        if (a === 'remove') { storeMyShares(loadMyShares().filter((y) => y.reportId !== x.reportId)); renderMyShares(); }
+        if (a === 'copy') { try { await navigator.clipboard.writeText(x.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = x.code; } }
+        if (a === 'revoke') { try { await postJSON('/api/reports/revoke', { reportId: x.reportId, ownerToken: x.ownerToken }); renderMyShares(); } catch (err) { alert(err.message); } }
+        if (a === 'view') {
+          row.querySelector('.my-share-final').innerHTML = `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(s.review.editedText)}${
+            s.review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(s.review.note)}</div>` : ''}</div>`;
+        }
+      };
+    });
+  }
+  renderMyShares();
+
   // ---------- 雙端流程：分享報告給命理服務者 ----------
   let shareTimer = null;
   let shareInfo = null;
@@ -673,7 +745,8 @@
     const out = document.getElementById('share-output');
     btn.disabled = true;
     try {
-      shareInfo = await postJSON('/api/reports/share', { sessionId });
+      shareInfo = await postJSON('/api/reports/share', { sessionId, days: Number(document.getElementById('share-days').value) });
+      saveMyShare(shareInfo);
       out.classList.remove('hidden');
       out.innerHTML = `<div class="share-card">
           <div class="share-label">把這組分享碼交給你信任的命理服務者</div>
@@ -683,7 +756,7 @@
             <button type="button" id="btn-revoke" class="advice-apply danger">撤銷授權</button>
           </div>
           <div id="share-status" class="share-status"></div>
-          <p class="share-hint">服務者只能看到這一份報告；有效期限至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。服務者入口：<a href="/pro.html" target="_blank" rel="noopener">命理服務者工作台</a></p>
+          <p class="share-hint">服務者只能看到這一份報告；分享期限 ${esc(shareInfo.days)} 天，至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。服務者入口：<a href="/pro.html" target="_blank" rel="noopener">命理服務者工作台</a></p>
         </div>
         <div id="share-final"></div>`;
       document.getElementById('btn-copy-code').addEventListener('click', async (e) => {

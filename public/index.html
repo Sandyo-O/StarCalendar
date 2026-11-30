@@ -18,6 +18,11 @@
 
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
+      <details id="my-shares" class="my-shares hidden">
+        <summary>📂 我的分享報告（<span id="my-shares-count">0</span>）</summary>
+        <p class="my-shares-hint">查看分享狀態、撤銷授權、閱讀服務者確認的正式報告。紀錄只存在這台裝置的瀏覽器。</p>
+        <div id="my-shares-list"></div>
+      </details>
       <div class="method-grid">
         <button class="method-card" data-method="tarot">
           <span class="method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="1.2" transform="rotate(-8 8.5 12.5)"/><rect x="9" y="4" width="11" height="16" rx="1.2"/></svg></span>
@@ -308,6 +313,14 @@
       <article id="reading-output" class="reading-output"></article>
 
       <div id="share-box" class="share-box hidden">
+        <div class="share-setup">
+          <label for="share-days">分享期限</label>
+          <select id="share-days">
+            <option value="1">1 天</option>
+            <option value="3">3 天</option>
+            <option value="7" selected>7 天</option>
+          </select>
+        </div>
         <button id="btn-share" class="btn-secondary">📤 分享給命理服務者，請專人審閱這份報告</button>
         <div id="share-output" class="share-output hidden"></div>
       </div>
