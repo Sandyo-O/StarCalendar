@@ -13,6 +13,7 @@ const { analyzeSpread, shuffleDeck, pickCard, enhancedTarotReading, baselineTaro
 const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
 const { recommendDrink, BRAND } = require('./lib/brand');
+const reports = require('./lib/reports');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -108,6 +109,48 @@ app.post('/api/tarot/drink', rateLimit, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// 雙端流程：消費者分享報告 → 命理服務者審閱、修改、確認
+// ---------------------------------------------------------------------------
+app.post('/api/reports/share', (req, res) => {
+  const session = sessions.chats.get(req.body.sessionId);
+  if (!session || !session.report) return res.status(400).json({ error: '這次的解讀已經過期或無法分享，請重新占卜。' });
+  if (session.shared) return res.json(session.shared);
+  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() });
+  session.shared = { reportId: r.id, code: r.code, ownerToken: r.ownerToken, expiresAt: r.expiresAt };
+  metrics.share('建立分享碼');
+  res.json(session.shared);
+});
+
+app.post('/api/reports/revoke', (req, res) => {
+  if (!reports.revoke(req.body.reportId, req.body.ownerToken)) return res.status(403).json({ error: '無法撤銷這份報告' });
+  metrics.share('消費者撤銷授權');
+  res.json({ revoked: true });
+});
+
+app.post('/api/reports/status', (req, res) => {
+  const s = reports.status(req.body.reportId, req.body.ownerToken);
+  if (!s) return res.status(403).json({ error: '無法查詢這份報告' });
+  res.json(s);
+});
+
+app.post('/api/pro/open', rateLimit, (req, res) => {
+  const f = reports.open(req.body.code);
+  if (f.error) return res.status(404).json({ error: f.error });
+  metrics.share('服務者開啟報告');
+  res.json({ report: f.report.snapshot, review: f.report.review });
+});
+
+app.post('/api/pro/review', (req, res) => {
+  const editedText = String(req.body.editedText || '').slice(0, 20000);
+  const note = String(req.body.note || '').slice(0, 2000);
+  if (!editedText.trim()) return res.status(400).json({ error: '正式報告內容不可空白' });
+  const f = reports.review(req.body.code, { editedText, note });
+  if (f.error) return res.status(404).json({ error: f.error });
+  metrics.share('服務者確認正式報告');
+  res.json({ review: f.report.review });
+});
+
+// ---------------------------------------------------------------------------
 // /api/admin/stats — 業者後台統計（設定 ADMIN_TOKEN 後需以 ?token= 存取）
 // ---------------------------------------------------------------------------
 app.get('/api/admin/stats', (req, res) => {
@@ -187,17 +230,19 @@ app.post('/api/reading', rateLimit, async (req, res) => {
       const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards, style });
       metrics.tarot(result.check);
       sessions.draws.delete(req.body.drawId);
+      const structure = analyzeSpread(draw.cards);
       const sessionId = sessions.chats.create({
         lockedCards: draw.cards,
         spreadLabel,
         question,
         style,
+        report: { method: 'tarot', question, spread: spreadLabel, cards: draw.cards, structure, check: result.check, reading: result.text },
         messages: [
           { role: 'user', content: `我用「${spreadLabel}」牌陣占卜，問題是：「${question || '近期整體運勢'}」` },
           { role: 'assistant', content: result.text },
         ],
       });
-      return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards, structure: analyzeSpread(draw.cards) }, check: result.check, sessionId });
+      return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards, structure }, check: result.check, sessionId });
     } else if (method === 'bazi') {
       const { name, gender, birthDate, birthTime, birthPlace } = req.body;
       const data = computeBaZi({ birthDate, birthTime, gender, birthPlace });
@@ -307,7 +352,7 @@ ${birthDate ? `出生日期：${birthDate}（可作為輔助參考）` : ''}
     const result = await askGemini({ system: withStyle(PERSONA, style), messages });
 
     messages.push({ role: 'assistant', content: result.text });
-    const sessionId = sessions.chats.create({ messages, style });
+    const sessionId = sessions.chats.create({ messages, style, report: { method, question, chart, reading: result.text } });
 
     res.json({ reading: result.text, chart, sessionId });
   } catch (err) {

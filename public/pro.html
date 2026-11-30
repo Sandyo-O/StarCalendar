@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星曆服務者工作台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #14161c; --panel: #1a1d24; --panel-alt: #20242c; --border: rgba(255,255,255,.08); --accent: #b3925f; --accent-soft: #c9ac7c; --text: #e7e5e0; --dim: #93969f; --good: #7fa889; --bad: #c9776a; --warn: #c9ac7c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', sans-serif; line-height: 1.7; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-family: 'Noto Serif TC', serif; font-size: 1.6rem; margin: 0; }
+  .demo { display: inline-block; margin-left: 10px; padding: 1px 10px; font-size: .75rem; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; vertical-align: 4px; font-family: 'Noto Sans TC', sans-serif; }
+  .lead { color: var(--dim); font-size: .9rem; margin: 6px 0 22px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+  .panel h2 { font-size: 1rem; margin: 0 0 10px; }
+  .open-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input, textarea { width: 100%; background: #12141a; color: var(--text); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 10px 12px; font: inherit; }
+  .open-row input { flex: 1; min-width: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+  button { padding: 10px 20px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #1a1712; font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent-soft); }
+  button:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--bad); margin-top: 8px; }
+  .hidden { display: none !important; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .meta { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; font-size: .92rem; }
+  .meta dt { color: var(--dim); }
+  .meta dd { margin: 0; }
+  .cards { display: grid; gap: 6px; font-size: .9rem; }
+  .cards div { padding: 6px 10px; background: var(--panel-alt); border-radius: 6px; }
+  .rev { color: var(--bad); } .up { color: var(--good); }
+  ul.facts { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(--dim); }
+  .qc { display: grid; gap: 6px; }
+  .qc-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; background: var(--panel-alt); border-radius: 6px; font-size: .9rem; }
+  .ok { color: var(--good); } .manual { color: var(--warn); } .no { color: var(--bad); }
+  .rejected { font-size: .85rem; color: var(--warn); margin: 8px 0 0; }
+  .qc-note { font-size: .8rem; color: var(--dim); margin: 8px 0 0; }
+  .reading h3 { font-family: 'Noto Serif TC', serif; color: var(--accent-soft); font-size: 1rem; margin: 14px 0 4px; }
+  .reading p { margin: 4px 0 8px; }
+  .reading .basis { font-size: .85em; opacity: .8; border-left: 3px solid rgba(255,215,128,.6); padding-left: 10px; }
+  .scroll { max-height: 460px; overflow: auto; padding-right: 6px; }
+  textarea#edited { min-height: 380px; font-size: .92rem; line-height: 1.7; }
+  textarea#note { min-height: 80px; margin-top: 8px; }
+  .label { font-size: .85rem; color: var(--dim); margin: 10px 0 4px; display: block; }
+  .actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .final { border-color: var(--good); }
+  .final-head { color: var(--good); font-weight: 600; }
+  pre { white-space: pre-wrap; font-size: .78rem; color: var(--dim); background: #12141a; padding: 10px; border-radius: 6px; max-height: 260px; overflow: auto; }
+  details summary { cursor: pointer; color: var(--accent-soft); font-size: .88rem; }
+  @media print {
+    body { background: #fff; color: #000; }
+    main > *:not(#final-panel) { display: none !important; }
+    #final-panel { border: none; background: #fff; }
+    #final-panel .actions { display: none; }
+    .reading h3 { color: #000; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>命理服務者工作台<span class="demo">展示模式</span></h1>
+  <p class="lead">輸入消費者提供的分享碼，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版未實作服務者帳號與身分驗證；AI 原始報告與服務者修改版本分開保存。</p>
+
+  <section class="panel">
+    <h2>開啟諮詢案件</h2>
+    <div class="open-row">
+      <input id="code" placeholder="例如 SP-ABCD-EFGH-JKLM" autocomplete="off" aria-label="分享碼">
+      <button id="btn-open">開啟報告</button>
+    </div>
+    <div id="open-err" class="err"></div>
+  </section>
+
+  <div id="case" class="hidden">
+    <div class="grid">
+      <section class="panel">
+        <h2>案件資訊與程式計算資料</h2>
+        <dl class="meta" id="meta"></dl>
+        <div id="facts"></div>
+      </section>
+      <section class="panel">
+        <h2>AI 解讀品質檢查紀錄</h2>
+        <div class="qc" id="qc"></div>
+        <div id="qc-extra"></div>
+        <p class="qc-note">「通過」代表符合程式設定的規則（牌面與牌義一致），不代表解讀內容一定正確；詮釋是否合理仍需服務者判斷。</p>
+      </section>
+    </div>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>AI 原始解讀（唯讀）</h2>
+        <div class="reading scroll" id="ai-reading"></div>
+      </section>
+      <section class="panel">
+        <h2>服務者審閱與修改</h2>
+        <span class="label">正式報告內容（可直接修改 AI 草稿）</span>
+        <textarea id="edited"></textarea>
+        <span class="label">給消費者的備註（選填）</span>
+        <textarea id="note" placeholder="例如：這段我補充了自己的看法；建議兩週後再回顧一次。"></textarea>
+        <div class="actions">
+          <button id="btn-confirm">確認並產生正式報告</button>
+          <button id="btn-reset" class="ghost">還原為 AI 草稿</button>
+        </div>
+        <div id="review-err" class="err"></div>
+      </section>
+    </div>
+
+    <section class="panel final hidden" id="final-panel">
+      <div class="final-head">經命理服務者確認的正式報告</div>
+      <div id="final-meta" class="qc-note"></div>
+      <div class="reading" id="final-body"></div>
+      <div id="final-note"></div>
+      <div class="actions"><button id="btn-print" class="ghost">列印／另存 PDF</button></div>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  function md(text) {
+    let html = ''; let list = false;
+    for (let line of String(text || '').split('\n')) {
+      line = line.trim();
+      const close = () => { if (list) { html += '</ul>'; list = false; } };
+      if (!line) { close(); continue; }
+      let m;
+      if ((m = line.match(/^>\s*(.+)/))) { close(); html += `<p class="basis">${inline(m[1])}</p>`; continue; }
+      if ((m = line.match(/^#{1,3}\s*(.+)/))) { close(); html += `<h3>${inline(m[1])}</h3>`; continue; }
+      if (/^[-*]\s+/.test(line)) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`; continue; }
+      close(); html += `<p>${inline(line)}</p>`;
+    }
+    if (list) html += '</ul>';
+    return html;
+  }
+  async function post(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '發生錯誤');
+    return data;
+  }
+  const METHOD = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學' };
+  let code = '';
+  let current = null;
+
+  function showFinal(review) {
+    $('final-panel').classList.remove('hidden');
+    $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
+    $('final-body').innerHTML = md(review.editedText);
+    $('final-note').innerHTML = review.note ? `<p><strong>服務者備註：</strong>${esc(review.note)}</p>` : '';
+  }
+
+  function render(report, review) {
+    current = report;
+    $('case').classList.remove('hidden');
+    $('meta').innerHTML = `
+      <dt>占卜方式</dt><dd>${esc(METHOD[report.method] || report.method)}${report.spread ? `・${esc(report.spread)}` : ''}</dd>
+      <dt>提問</dt><dd>${esc(report.question || '（未填寫，綜合運勢）')}</dd>
+      <dt>建立時間</dt><dd>${esc(new Date(report.createdAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`;
+
+    if (report.method === 'tarot') {
+      $('facts').innerHTML = `<p class="label">抽牌結果（伺服器鎖定）</p><div class="cards">${report.cards.map((c) => `<div>${esc(c.position)}：<strong>${esc(c.name)}</strong> <span class="${c.reversed ? 'rev' : 'up'}">${c.reversed ? '逆位' : '正位'}</span>　<span style="color:var(--dim)">${esc(c.meaning)}</span></div>`).join('')}</div>${
+        report.structure && report.structure.facts.length ? `<p class="label">牌陣結構分析（程式計算）</p><ul class="facts">${report.structure.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`;
+      const ck = report.check || {};
+      const items = (ck.items || []).map((t) => `<div class="qc-row"><span>${esc(t)}</span><span class="${ck.passed ? 'ok' : 'no'}">${ck.passed ? '✓ 通過' : '未通過'}</span></div>`).join('');
+      $('qc').innerHTML = `${items}<div class="qc-row"><span>詮釋是否合理、是否符合消費者情境</span><span class="manual">需人工審閱</span></div>`;
+      const rejected = (ck.rejected || []).filter((e) => e.length);
+      $('qc-extra').innerHTML = (ck.fallback ? '<p class="rejected">AI 兩次皆未通過核對，草稿為基本牌義，請服務者補充解讀。</p>' : '')
+        + rejected.map((errs, i) => `<p class="rejected">第 ${i + 1} 次生成被退回：${errs.map(esc).join('；')}</p>`).join('');
+    } else {
+      $('facts').innerHTML = report.chart
+        ? `<details><summary>查看程式計算的命盤資料</summary><pre>${esc(JSON.stringify(report.chart, null, 2))}</pre></details>`
+        : '<p class="qc-note">此功能沒有程式計算的命盤資料。</p>';
+      $('qc').innerHTML = `<div class="qc-row"><span>${report.chart ? '命盤由程式計算，AI 依命盤解說' : '解讀主要由 AI 生成'}</span><span class="${report.chart ? 'ok' : 'manual'}">${report.chart ? '✓' : '注意'}</span></div>
+        <div class="qc-row"><span>AI 解讀是否忠於命盤資料</span><span class="manual">尚未自動核對，需人工審閱</span></div>`;
+      $('qc-extra').innerHTML = '';
+    }
+    $('ai-reading').innerHTML = md(report.reading);
+    $('edited').value = review ? review.editedText : report.reading;
+    $('note').value = review ? review.note : '';
+    $('final-panel').classList.add('hidden');
+    if (review) showFinal(review);
+  }
+
+  $('btn-open').addEventListener('click', async () => {
+    $('open-err').textContent = '';
+    code = $('code').value.trim();
+    if (!code) { $('open-err').textContent = '請輸入分享碼'; return; }
+    $('btn-open').disabled = true;
+    try {
+      const d = await post('/api/pro/open', { code });
+      render(d.report, d.review);
+    } catch (e) {
+      $('case').classList.add('hidden');
+      $('open-err').textContent = e.message;
+    } finally { $('btn-open').disabled = false; }
+  });
+  $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-open').click(); });
+
+  $('btn-reset').addEventListener('click', () => { if (current) $('edited').value = current.reading; });
+
+  $('btn-confirm').addEventListener('click', async () => {
+    $('review-err').textContent = '';
+    $('btn-confirm').disabled = true;
+    try {
+      const d = await post('/api/pro/review', { code, editedText: $('edited').value, note: $('note').value });
+      showFinal(d.review);
+      $('final-panel').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      $('review-err').textContent = e.message;
+    } finally { $('btn-confirm').disabled = false; }
+  });
+  $('btn-print').addEventListener('click', () => window.print());
+})();
+</script>
+</body>
+</html>

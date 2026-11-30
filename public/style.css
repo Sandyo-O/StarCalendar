@@ -638,3 +638,22 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 .drink-reason { margin: 12px 0 6px; line-height: 1.7; }
 .drink-card .check-badge { display: block; }
 .drink-note { font-size: 0.8rem; color: var(--text-dim); margin-top: 8px; }
+
+/* 雙端流程：分享報告 */
+.share-box { margin-top: 20px; }
+.share-output { margin-top: 14px; }
+.share-card { padding: 20px 22px; border: 1px solid var(--accent); border-radius: 12px; background: rgba(201, 172, 124, 0.06); text-align: center; }
+.share-label { font-size: 0.88rem; color: var(--text-dim); }
+.share-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.7rem; letter-spacing: 0.08em; color: var(--accent-soft); margin: 8px 0 12px; word-break: break-all; }
+.share-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.advice-apply.danger { border-color: var(--danger); color: var(--danger); }
+.advice-apply:disabled { opacity: 0.4; cursor: default; }
+.share-status { margin-top: 12px; font-size: 0.9rem; }
+.share-state.wait { color: var(--text-dim); }
+.share-state.done { color: var(--success); }
+.share-state.off { color: var(--danger); }
+.share-hint { font-size: 0.8rem; color: var(--text-dim); margin: 12px 0 0; line-height: 1.6; }
+.share-hint a { color: var(--accent-soft); }
+.final-report { margin-top: 14px; padding: 20px 22px; border: 1px solid var(--success); border-radius: 12px; background: rgba(127, 168, 137, 0.06); }
+.final-head { font-weight: 600; color: var(--success); margin-bottom: 6px; }
+.final-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.92rem; }

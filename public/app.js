@@ -597,6 +597,13 @@
     const demoMode = new URLSearchParams(location.search).get('demo') === '1';
     document.getElementById('compare-box').classList.toggle('hidden', !(isTarot && sessionId && demoMode));
     document.getElementById('drink-box').classList.toggle('hidden', !(isTarot && sessionId));
+    // 面相手相含照片相關內容，不提供分享
+    const shareable = !!(sessionId && !(data.chart && data.chart.hasPhoto));
+    document.getElementById('share-box').classList.toggle('hidden', !shareable);
+    document.getElementById('share-output').classList.add('hidden');
+    document.getElementById('share-output').innerHTML = '';
+    document.getElementById('btn-share').disabled = false;
+    clearInterval(shareTimer);
     document.getElementById('drink-output').classList.add('hidden');
     document.getElementById('drink-output').innerHTML = '';
     document.getElementById('btn-drink').disabled = false;
@@ -625,6 +632,71 @@
       data.foreign.forEach((n) => { html = html.split(`《${esc(n)}》`).join(`<mark class="foreign">《${esc(n)}》</mark>`); });
       out.innerHTML = `<h3>對照組：直接把牌名交給 AI（無牌義、無核對）</h3>${summary}<div class="compare-text">${html}</div>`;
     } catch (e) {
+      out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- 雙端流程：分享報告給命理服務者 ----------
+  let shareTimer = null;
+  let shareInfo = null;
+
+  function renderShareStatus(s) {
+    const box = document.getElementById('share-status');
+    const final = document.getElementById('share-final');
+    if (!box) return;
+    if (s.revoked) {
+      box.innerHTML = '<span class="share-state off">已撤銷授權，服務者無法再開啟這份報告</span>';
+      document.getElementById('btn-revoke').disabled = true;
+      clearInterval(shareTimer);
+      return;
+    }
+    if (s.review) {
+      box.innerHTML = '<span class="share-state done">✓ 命理服務者已完成審閱，正式報告如下</span>';
+      final.innerHTML = `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(s.review.editedText)}${
+        s.review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(s.review.note)}</div>` : ''}</div>`;
+      clearInterval(shareTimer);
+      return;
+    }
+    box.innerHTML = s.opened
+      ? '<span class="share-state wait">服務者已開啟報告，正在審閱中……</span>'
+      : '<span class="share-state wait">等待服務者以分享碼開啟</span>';
+  }
+
+  async function pollShare() {
+    if (!shareInfo) return;
+    try { renderShareStatus(await postJSON('/api/reports/status', { reportId: shareInfo.reportId, ownerToken: shareInfo.ownerToken })); } catch (_) { /* 忽略暫時錯誤 */ }
+  }
+
+  document.getElementById('btn-share').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-share');
+    const out = document.getElementById('share-output');
+    btn.disabled = true;
+    try {
+      shareInfo = await postJSON('/api/reports/share', { sessionId });
+      out.classList.remove('hidden');
+      out.innerHTML = `<div class="share-card">
+          <div class="share-label">把這組分享碼交給你信任的命理服務者</div>
+          <div class="share-code">${esc(shareInfo.code)}</div>
+          <div class="share-actions">
+            <button type="button" id="btn-copy-code" class="advice-apply">複製分享碼</button>
+            <button type="button" id="btn-revoke" class="advice-apply danger">撤銷授權</button>
+          </div>
+          <div id="share-status" class="share-status"></div>
+          <p class="share-hint">服務者只能看到這一份報告；有效期限至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。服務者入口：<a href="/pro.html" target="_blank" rel="noopener">命理服務者工作台</a></p>
+        </div>
+        <div id="share-final"></div>`;
+      document.getElementById('btn-copy-code').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(shareInfo.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = '請手動複製'; }
+      });
+      document.getElementById('btn-revoke').addEventListener('click', async () => {
+        try { await postJSON('/api/reports/revoke', { reportId: shareInfo.reportId, ownerToken: shareInfo.ownerToken }); pollShare(); } catch (err) { alert(err.message); }
+      });
+      pollShare();
+      clearInterval(shareTimer);
+      shareTimer = setInterval(pollShare, 4000);
+    } catch (e) {
+      out.classList.remove('hidden');
       out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
       btn.disabled = false;
     }

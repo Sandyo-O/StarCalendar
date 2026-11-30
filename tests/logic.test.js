@@ -142,3 +142,18 @@ test('營運統計只記錄次數與結果', () => {
   assert.strictEqual(s.safety.crisis, 1);
   assert.ok(s.recent.length >= 2);
 });
+
+test('報告分享：分享碼雜湊保存、可開啟、可審閱、撤銷後失效', () => {
+  const reports = require('../lib/reports');
+  const r = reports.create({ method: 'tarot', question: 'Q', reading: 'AI 草稿' });
+  assert.match(r.code, /^SP-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.ok(reports.open(r.code.toLowerCase().replace(/-/g, ' ')).report); // 大小寫與分隔符號不影響
+  assert.ok(reports.open('SP-AAAA-BBBB-CCCC').error);
+  reports.review(r.code, { editedText: '服務者版本', note: '備註' });
+  const st = reports.status(r.id, r.ownerToken);
+  assert.strictEqual(st.review.editedText, '服務者版本');
+  assert.strictEqual(reports.open(r.code).report.snapshot.reading, 'AI 草稿'); // AI 原始版本保留
+  assert.strictEqual(reports.revoke(r.id, 'wrong-token'), false);
+  assert.strictEqual(reports.revoke(r.id, r.ownerToken), true);
+  assert.match(reports.open(r.code).error, /撤銷/);
+});
