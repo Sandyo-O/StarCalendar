@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星曆業者後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14161c; --panel: #1a1d24; --panel-alt: #20242c; --border: rgba(255,255,255,.08);
+    --accent: #b3925f; --accent-soft: #c9ac7c; --text: #e7e5e0; --dim: #93969f;
+    --good: #7fa889; --warn: #c9ac7c; --bad: #c9776a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 60px; }
+  h1 { font-family: 'Noto Serif TC', serif; font-size: 1.7rem; margin: 0 0 6px; }
+  .lead { color: var(--dim); margin: 0 0 24px; font-size: .92rem; line-height: 1.6; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .tile .label { font-size: .8rem; color: var(--dim); }
+  .tile .value { font-size: 2rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .note { font-size: .78rem; color: var(--dim); margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .panel h2 { font-size: 1rem; margin: 0 0 4px; }
+  .panel .sub { font-size: .8rem; color: var(--dim); margin: 0 0 14px; }
+  .stack { display: flex; gap: 2px; height: 28px; border-radius: 4px; overflow: hidden; background: var(--panel-alt); }
+  .stack div { height: 100%; transition: width .4s; cursor: default; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: .85rem; }
+  .legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+  .bars { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 44px; align-items: center; gap: 10px; font-size: .86rem; }
+  .bar-track { height: 14px; background: var(--panel-alt); border-radius: 0 4px 4px 0; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; transition: width .4s; min-width: 2px; }
+  .bar-row .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  .empty { color: var(--dim); font-size: .86rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; }
+  td.time { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; border: 1px solid var(--border); }
+  .tag.good { color: var(--good); border-color: rgba(127,168,137,.5); }
+  .tag.warn { color: var(--warn); border-color: rgba(201,172,124,.5); }
+  .tag.bad { color: var(--bad); border-color: rgba(201,119,106,.5); }
+  .status { font-size: .8rem; color: var(--dim); margin-top: 18px; }
+  .err { color: var(--bad); }
+  #tip { position: fixed; pointer-events: none; background: #0d0f14; border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: .82rem; display: none; z-index: 9; }
+</style>
+</head>
+<body>
+<main>
+  <h1>星曆業者後台：AI 品質監控</h1>
+  <p class="lead">即時掌握 AI 解讀的核對結果、錯誤類型、安全回應與 API 用量。只統計次數與結果，不記錄使用者輸入的內容；數據保存在伺服器記憶體，重新啟動後歸零。</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>塔羅解讀核對結果</h2>
+      <p class="sub">AI 輸出經程式核對後的去向</p>
+      <div class="stack" id="outcome"></div>
+      <div class="legend" id="outcome-legend"></div>
+    </section>
+    <section class="panel">
+      <h2>品牌推薦核對結果</h2>
+      <p class="sub">推薦的商品與價格是否與商品資料一致</p>
+      <div class="stack" id="drink"></div>
+      <div class="legend" id="drink-legend"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>核對抓到的錯誤類型</h2>
+      <p class="sub">AI 輸出被退回的原因（次數）</p>
+      <div class="bars" id="errors"></div>
+    </section>
+    <section class="panel">
+      <h2>各占卜方式使用次數</h2>
+      <p class="sub">塔羅為核心模組，其餘為延伸功能</p>
+      <div class="bars" id="methods"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>最近事件</h2>
+    <p class="sub">最新 40 筆，不含使用者輸入內容</p>
+    <table><thead><tr><th>時間</th><th>類型</th><th>結果</th><th>原因</th></tr></thead><tbody id="events"></tbody></table>
+  </section>
+
+  <p class="status" id="status">讀取中……</p>
+</main>
+<div id="tip"></div>
+<script>
+(() => {
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString('zh-TW');
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+  const METHOD = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學', face: '面相手相' };
+  const token = new URLSearchParams(location.search).get('token');
+  const tip = document.getElementById('tip');
+
+  document.addEventListener('mousemove', (e) => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.dataset.tip;
+    tip.style.display = 'block';
+    tip.style.left = `${Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${e.clientY + 14}px`;
+  });
+
+  function tile(label, value, note) {
+    return `<div class="tile"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
+  }
+
+  function stack(elId, legendId, parts) {
+    const total = parts.reduce((s, p) => s + p.n, 0);
+    document.getElementById(elId).innerHTML = total
+      ? parts.filter((p) => p.n).map((p) => `<div style="width:${(p.n / total) * 100}%;background:${p.c}" data-tip="${esc(p.label)}：${p.n}（${pct(p.n, total)}）"></div>`).join('')
+      : '';
+    document.getElementById(legendId).innerHTML = total
+      ? parts.map((p) => `<span style="--c:${p.c}">${esc(p.label)} ${p.n}（${pct(p.n, total)}）</span>`).join('')
+      : '<span class="empty">尚無資料</span>';
+  }
+
+  function bars(elId, entries) {
+    const max = Math.max(1, ...entries.map((e) => e[1]));
+    document.getElementById(elId).innerHTML = entries.length
+      ? entries.map(([k, v]) => `<div class="bar-row" data-tip="${esc(k)}：${v}"><span>${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max) * 100}%"></div></div><span class="n">${fmt(v)}</span></div>`).join('')
+      : '<p class="empty">尚無資料</p>';
+  }
+
+  function tagClass(result) {
+    if (/第一次即通過|已提醒|未呼叫 AI/.test(result)) return 'good';
+    if (/重寫|重新生成/.test(result)) return 'warn';
+    if (/未通過|拒答/.test(result)) return 'bad';
+    return '';
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/admin/stats${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+      const s = await res.json();
+      if (!res.ok) throw new Error(s.error || '讀取失敗');
+      const t = s.tarot;
+      const tarotTotal = t.firstPass + t.fixed + t.fallback + t.refusal;
+      const totalReadings = Object.values(s.readings).reduce((a, b) => a + b, 0);
+      document.getElementById('tiles').innerHTML = [
+        tile('占卜次數', fmt(totalReadings), `塔羅 ${fmt(s.readings.tarot || 0)} 次`),
+        tile('塔羅首次通過核對', pct(t.firstPass, tarotTotal), `${t.firstPass}／${tarotTotal} 次`),
+        tile('退回後重寫修正', fmt(t.fixed), `修正率 ${pct(t.fixed, t.fixed + t.fallback)}`),
+        tile('改顯示基本牌義', fmt(t.fallback), '兩次皆未通過'),
+        tile('安全回應', fmt(s.safety.crisis), `敏感提問提醒 ${fmt(s.safety.sensitive)} 次`),
+        tile('API 呼叫', fmt(s.api.calls), `平均 ${s.api.calls ? (s.api.ms / s.api.calls / 1000).toFixed(1) : '—'} 秒・失敗 ${s.api.failures}`),
+        tile('Token 用量', fmt(s.api.inputTokens + s.api.outputTokens), `輸入 ${fmt(s.api.inputTokens)}・輸出 ${fmt(s.api.outputTokens)}`),
+      ].join('');
+      stack('outcome', 'outcome-legend', [
+        { label: '第一次即通過', n: t.firstPass, c: 'var(--good)' },
+        { label: '退回後重寫通過', n: t.fixed, c: 'var(--warn)' },
+        { label: '未通過，改顯示牌義', n: t.fallback, c: 'var(--bad)' },
+      ]);
+      const d = s.drink;
+      stack('drink', 'drink-legend', [
+        { label: '第一次即通過', n: d.firstPass, c: 'var(--good)' },
+        { label: '退回後重寫通過', n: d.fixed, c: 'var(--warn)' },
+        { label: '未通過，改用規則推薦', n: d.fallback, c: 'var(--bad)' },
+      ]);
+      bars('errors', Object.entries(s.errors).sort((a, b) => b[1] - a[1]));
+      bars('methods', Object.entries(s.readings).sort((a, b) => b[1] - a[1]).map(([k, v]) => [METHOD[k] || k, v]));
+      document.getElementById('events').innerHTML = s.recent.length
+        ? s.recent.map((e) => `<tr><td class="time">${new Date(e.time).toLocaleTimeString('zh-TW', { hour12: false })}</td><td>${esc(e.type)}</td><td><span class="tag ${tagClass(e.result)}">${esc(e.result)}</span></td><td>${esc(e.detail)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="empty">尚無事件</td></tr>';
+      document.getElementById('status').textContent = `模型：${s.model}・伺服器已運作 ${Math.floor(s.uptimeSeconds / 60)} 分鐘・每 5 秒自動更新・最後更新 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+    } catch (e) {
+      document.getElementById('status').innerHTML = `<span class="err">${esc(e.message)}</span>`;
+    }
+  }
+  load();
+  setInterval(load, 5000);
+})();
+</script>
+</body>
+</html>

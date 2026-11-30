@@ -596,6 +596,10 @@
     // 對照按鈕只在展示模式（網址加上 ?demo=1）顯示，一般使用者看不到
     const demoMode = new URLSearchParams(location.search).get('demo') === '1';
     document.getElementById('compare-box').classList.toggle('hidden', !(isTarot && sessionId && demoMode));
+    document.getElementById('drink-box').classList.toggle('hidden', !(isTarot && sessionId));
+    document.getElementById('drink-output').classList.add('hidden');
+    document.getElementById('drink-output').innerHTML = '';
+    document.getElementById('btn-drink').disabled = false;
     document.getElementById('compare-output').classList.add('hidden');
     document.getElementById('compare-output').innerHTML = '';
     document.getElementById('btn-compare').disabled = false;
@@ -620,6 +624,35 @@
       let html = renderMarkdown(data.text);
       data.foreign.forEach((n) => { html = html.split(`《${esc(n)}》`).join(`<mark class="foreign">《${esc(n)}》</mark>`); });
       out.innerHTML = `<h3>對照組：直接把牌名交給 AI（無牌義、無核對）</h3>${summary}<div class="compare-text">${html}</div>`;
+    } catch (e) {
+      out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
+      btn.disabled = false;
+    }
+  });
+
+  // 品牌互動行銷示範
+  document.getElementById('btn-drink').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-drink');
+    const out = document.getElementById('drink-output');
+    btn.disabled = true;
+    out.classList.remove('hidden');
+    out.innerHTML = '<p class="muted">占卜師正在為你挑選飲品<span class="dots"><i></i><i></i><i></i></span></p>';
+    try {
+      const d = await postJSON('/api/tarot/drink', { sessionId });
+      const badge = d.status === 'fallback'
+        ? '<span class="check-badge warn">AI 推薦未通過核對，已改用品牌規則推薦</span>'
+        : `<span class="check-badge ok">✓ 商品名稱與價格已核對菜單${d.status === 'fixed' ? '（重新生成 1 次）' : ''}</span>`;
+      const rejected = (d.rejected || []).filter((e) => e.length)
+        .map((errs, i) => `<p class="rejected">第 ${i + 1} 次推薦被退回：${errs.map(esc).join('；')}</p>`).join('');
+      out.innerHTML = `<div class="drink-card">
+          <div class="drink-brand">${esc(d.brand)}・今日幸運飲品</div>
+          <div class="drink-name">${esc(d.product.name)}</div>
+          <div class="drink-price">NT$ ${esc(d.product.price)}</div>
+          <p class="drink-reason">${inlineMd(d.reason)}</p>
+          <p class="basis">依據：《${esc(d.card)}》・飲品特色「${esc(d.product.mood)}」</p>
+          ${badge}${rejected}
+        </div>
+        <p class="drink-note">示範用虛構品牌，展示 AI 推薦經程式核對後才顯示，避免推薦不存在的商品或錯誤價格。</p>`;
     } catch (e) {
       out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
       btn.disabled = false;

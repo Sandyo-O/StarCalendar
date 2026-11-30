@@ -5,12 +5,14 @@ const multer = require('multer');
 
 const { computeBaZi } = require('./lib/bazi');
 const { computeZiWei } = require('./lib/ziwei');
-const { askGemini } = require('./lib/gemini');
+const metrics = require('./lib/metrics');
+const askGemini = metrics.track(require('./lib/gemini').askGemini);
 const { PERSONA, STYLES, withStyle } = require('./lib/prompts');
-const { isCrisis, sensitiveNote, CRISIS_MESSAGE } = require('./lib/safety');
+const { isCrisis, sensitiveNote, sensitiveTopics, CRISIS_MESSAGE } = require('./lib/safety');
 const { analyzeSpread, shuffleDeck, pickCard, enhancedTarotReading, baselineTarotReading, foreignCards, SPREADS } = require('./lib/tarot');
 const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
+const { recommendDrink, BRAND } = require('./lib/brand');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -87,6 +89,35 @@ function fmtPalaces(palaces) {
 }
 
 // ---------------------------------------------------------------------------
+// /api/tarot/drink — 品牌互動行銷示範：依抽到的牌推薦「星曆茶飲」商品（品牌為虛構）
+// ---------------------------------------------------------------------------
+app.post('/api/tarot/drink', rateLimit, async (req, res) => {
+  try {
+    const session = sessions.chats.get(req.body.sessionId);
+    if (!session || !session.lockedCards) return res.status(400).json({ error: '這次的占卜已經過期了，請重新抽牌。' });
+    if (!session.drink) {
+      const r = await recommendDrink(askGemini, { question: session.question, cards: session.lockedCards });
+      metrics.drink(r.status, r.rejected.flat());
+      session.drink = { brand: BRAND.name, product: r.product, card: r.card, reason: r.reason, status: r.status, rejected: r.rejected };
+    }
+    res.json(session.drink);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: '推薦暫時無法產生，請稍後再試。' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// /api/admin/stats — 業者後台統計（設定 ADMIN_TOKEN 後需以 ?token= 存取）
+// ---------------------------------------------------------------------------
+app.get('/api/admin/stats', (req, res) => {
+  if (process.env.ADMIN_TOKEN && req.query.token !== process.env.ADMIN_TOKEN) {
+    return res.status(401).json({ error: '需要管理權杖' });
+  }
+  res.json(metrics.snapshot());
+});
+
+// ---------------------------------------------------------------------------
 // /api/tarot/draw — 伺服器洗好整副牌並保存（不回傳牌面）
 // /api/tarot/pick — 使用者選一張背面朝上的牌，伺服器才揭曉並鎖定
 // ---------------------------------------------------------------------------
@@ -138,7 +169,9 @@ app.post('/api/reading', rateLimit, async (req, res) => {
     let userText = '';
     let chart = null;
 
+    if (['tarot', 'bazi', 'ziwei', 'astro', 'compat', 'name'].includes(method)) metrics.reading(method);
     if (isCrisis(question, req.body.name)) {
+      metrics.crisis(method);
       return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
     }
 
@@ -150,7 +183,9 @@ app.post('/api/reading', rateLimit, async (req, res) => {
         return res.status(400).json({ error: '還有牌沒選完喔。' });
       }
       const spreadLabel = (SPREADS[draw.spreadKey] || SPREADS.three).label;
+      metrics.sensitive(sensitiveTopics(question));
       const result = await enhancedTarotReading(askGemini, { spreadLabel, question, cards: draw.cards, style });
+      metrics.tarot(result.check);
       sessions.draws.delete(req.body.drawId);
       const sessionId = sessions.chats.create({
         lockedCards: draw.cards,
@@ -288,7 +323,9 @@ app.post('/api/face', rateLimit, upload.single('photo'), async (req, res) => {
   try {
     const { gender, question, description } = req.body;
     const style = STYLES[req.body.style] ? req.body.style : 'gentle';
+    metrics.reading('face');
     if (isCrisis(question, description)) {
+      metrics.crisis('face');
       return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
     }
     const who = gender === 'male' ? '男性' : gender === 'female' ? '女性' : '這位朋友';
@@ -343,6 +380,7 @@ app.post('/api/chat', rateLimit, async (req, res) => {
     if (!session) return res.status(400).json({ error: '這次的對話已經過期了，請重新占卜一次。' });
 
     const result = await enhancedChat(askGemini, session, message.trim());
+    if (result.crisis) metrics.crisis('chat'); else metrics.chat(result);
     if (!result.crisis) {
       session.messages.push({ role: 'user', content: message.trim() });
       session.messages.push({ role: 'assistant', content: result.reply });

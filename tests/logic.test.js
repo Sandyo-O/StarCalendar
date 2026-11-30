@@ -119,3 +119,26 @@ test('風格只加在提示詞後面，規則保留', () => {
   assert.match(s, /直白犀利/);
   assert.match(withStyle(PERSONA, 'unknown'), /溫柔療癒/);
 });
+
+test('品牌推薦：核對商品編號、名稱、價格與依據的牌', () => {
+  const { validate, ruleBased } = require('../lib/brand');
+  const cards = [{ name: '太陽', reversed: false, arcana: 'major', meaning: '' }, { name: '聖杯2', reversed: false, arcana: 'minor', suit: '聖杯', meaning: '' }, { name: '聖杯5', reversed: true, arcana: 'minor', suit: '聖杯', meaning: '' }];
+  assert.ok(validate(JSON.stringify({ product_id: 'D03', name: '海鹽青蘋冰茶', price: 60, card: '聖杯2', reason: '《聖杯2》代表連結' }), cards).ok);
+  const bad = validate(JSON.stringify({ product_id: 'D03', name: '海鹽青蘋冰茶', price: 55, card: '世界', reason: '《世界》' }), cards);
+  assert.ok(!bad.ok);
+  assert.ok(bad.errors.some((e) => e.includes('價格')));
+  assert.ok(bad.errors.some((e) => e.includes('沒有抽到')));
+  assert.ok(!validate(JSON.stringify({ product_id: 'X99', name: '不存在', price: 1, card: '太陽', reason: 'x' }), cards).ok);
+  assert.strictEqual(ruleBased(cards).product_id, 'D03'); // 聖杯（水）最多
+});
+
+test('營運統計只記錄次數與結果', () => {
+  const metrics = require('../lib/metrics');
+  metrics.tarot({ passed: true, attempts: 2, rejected: [['《太陽》應為逆位']] });
+  metrics.crisis('tarot');
+  const s = metrics.snapshot();
+  assert.strictEqual(s.tarot.fixed, 1);
+  assert.strictEqual(s.errors['正逆位錯誤'], 1);
+  assert.strictEqual(s.safety.crisis, 1);
+  assert.ok(s.recent.length >= 2);
+});

@@ -624,3 +624,17 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 /* 牌陣結構分析 */
 .structure-box { margin-top: 10px; white-space: normal; font-size: 0.88em; }
 .structure-box ul { margin: 6px 0 0; padding-left: 1.2em; }
+
+/* 品牌互動行銷示範 */
+.drink-box { margin-top: 20px; }
+.drink-output { margin-top: 14px; }
+.drink-card {
+  padding: 20px 22px; border-radius: 12px;
+  border: 1px solid var(--accent); background: linear-gradient(160deg, rgba(201, 172, 124, 0.14), rgba(201, 172, 124, 0.03));
+}
+.drink-brand { font-size: 0.8rem; color: var(--accent-soft); letter-spacing: 0.08em; }
+.drink-name { font-family: 'Noto Serif TC', serif; font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+.drink-price { font-size: 1.05rem; color: var(--accent-soft); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.drink-reason { margin: 12px 0 6px; line-height: 1.7; }
+.drink-card .check-badge { display: block; }
+.drink-note { font-size: 0.8rem; color: var(--text-dim); margin-top: 8px; }
