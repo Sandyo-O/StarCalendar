@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>星曆服務者工作台</title>
+<title>星曆命理師工作台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -58,7 +58,9 @@
   .case-item .q { font-size: .92rem; }
   .case-item .m { font-size: .78rem; color: var(--dim); font-family: ui-monospace, Menlo, Consolas, monospace; }
   .case-item .st { font-size: .8rem; grid-row: span 2; }
-  .st.done { color: var(--good); } .st.wip { color: var(--warn); }
+  .st.done { color: var(--good); } .st.wip { color: var(--warn); } .st.new { color: #e6c98f; font-weight: 600; }
+  .case-item.active { border-color: var(--accent); }
+  .code-open { margin-top: 14px; } 
   @media print {
     body { background: #fff; color: #000; }
     main > *:not(#workbench), #workbench > *:not(#case) { display: none !important; }
@@ -72,34 +74,33 @@
 </head>
 <body>
 <main>
-  <h1>命理服務者工作台<span class="demo">展示模式</span></h1>
-  <p class="lead">輸入消費者提供的分享碼，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版以共用的服務者通行碼驗證身分，尚未實作個人帳號；AI 原始報告與服務者修改版本分開保存。</p>
+  <h1>命理師工作台<span class="demo">展示模式</span></h1>
+  <p class="lead">接收消費者的審閱申請，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版以共用的命理師通行碼驗證身分，尚未實作個人帳號；AI 原始報告與服務者修改版本分開保存。</p>
 
   <section class="panel" id="login-panel">
-    <h2>服務者登入</h2>
-    <p class="qc-note" style="margin:0 0 10px">請輸入平台核發的服務者通行碼。消費者無法使用此頁面修改報告。</p>
+    <h2>命理師登入</h2>
+    <p class="qc-note" style="margin:0 0 10px">請輸入平台核發的命理師通行碼。消費者無法使用此頁面修改報告。</p>
     <div class="open-row">
-      <input id="pro-code" type="password" placeholder="服務者通行碼" autocomplete="current-password" aria-label="服務者通行碼" style="text-transform:none;letter-spacing:normal">
+      <input id="pro-code" type="password" placeholder="命理師通行碼" autocomplete="current-password" aria-label="服務者通行碼" style="text-transform:none;letter-spacing:normal">
       <button id="btn-login">登入</button>
     </div>
     <div id="login-err" class="err"></div>
   </section>
 
   <div id="workbench" class="hidden">
-  <section class="panel">
-    <h2>開啟諮詢案件</h2>
-    <div class="open-row">
-      <input id="code" placeholder="例如 SP-ABCD-EFGH-JKLM" autocomplete="off" aria-label="分享碼">
-      <button id="btn-open">開啟報告</button>
-    </div>
-    <div id="open-err" class="err"></div>
-  </section>
-
   <section class="panel" id="cases-panel">
-    <h2>案件列表</h2>
-    <input id="search" placeholder="搜尋分享碼、提問或占卜方式" aria-label="搜尋案件">
+    <h2>待審閱案件</h2>
+    <p class="qc-note" style="margin:0 0 10px">消費者在平台申請審閱的案件會出現在這裡，每 10 秒自動更新；消費者取消申請或案件過期後會自動移除。</p>
+    <input id="search" placeholder="搜尋提問或占卜方式" aria-label="搜尋案件">
     <div id="cases" class="case-list"></div>
-    <p class="qc-note">列表只存在這台裝置的瀏覽器；分享碼過期或被消費者撤銷後就無法再開啟。</p>
+    <div id="open-err" class="err"></div>
+    <details class="code-open">
+      <summary>消費者直接給你分享碼？在這裡輸入</summary>
+      <div class="open-row" style="margin-top:10px">
+        <input id="code" placeholder="例如 SP-ABCD-EFGH-JKLM" autocomplete="off" aria-label="分享碼">
+        <button id="btn-open">開啟報告</button>
+      </div>
+    </details>
   </section>
 
   <div id="case" class="hidden">
@@ -123,7 +124,7 @@
         <div class="reading scroll" id="ai-reading"></div>
       </section>
       <section class="panel">
-        <h2>服務者審閱與修改</h2>
+        <h2>命理師審閱與修改</h2>
         <span class="label">正式報告內容（可直接修改 AI 草稿）</span>
         <textarea id="edited"></textarea>
         <span class="label">給消費者的備註（選填）</span>
@@ -137,7 +138,7 @@
     </div>
 
     <section class="panel final hidden" id="final-panel">
-      <div class="final-head">經命理服務者確認的正式報告</div>
+      <div class="final-head">經命理師確認的正式報告</div>
       <div id="final-meta" class="qc-note"></div>
       <div class="reading" id="final-body"></div>
       <div id="final-note"></div>
@@ -180,37 +181,49 @@
     return data;
   }
   const METHOD = { tarot: '塔羅', bazi: '八字', ziwei: '紫微斗數', astro: '星座', compat: '合盤', name: '姓名學' };
-  let code = '';
   let current = null;
   let lastReview = null;
 
-  // ---------- 案件列表（存在這台裝置的瀏覽器） ----------
-  const CASE_KEY = 'starpath-pro-cases';
-  const loadCases = () => { try { return JSON.parse(localStorage.getItem(CASE_KEY) || '[]'); } catch (_) { return []; } };
-  const storeCases = (list) => { try { localStorage.setItem(CASE_KEY, JSON.stringify(list.slice(0, 100))); } catch (_) { /* 略過 */ } };
-  function upsertCase(c) {
-    const list = loadCases().filter((x) => x.code !== c.code);
-    list.unshift(c); storeCases(list); renderCases();
+  // ---------- 待審閱案件（來自伺服器） ----------
+  let cases = [];
+  let ref = null; // 目前開啟的案件：{ reportId } 或 { code }
+  const STATUS = { pending: ['待接案', 'new'], reviewing: ['審閱中', 'wip'], done: ['✓ 已確認', 'done'] };
+  async function loadCases() {
+    try { cases = (await post('/api/pro/queue', {})).cases; renderCases(); } catch (_) { /* 略過暫時錯誤 */ }
   }
   function renderCases() {
     const q = $('search').value.trim().toLowerCase();
-    const list = loadCases().filter((c) => !q || [c.code, c.question, METHOD[c.method] || c.method].join(' ').toLowerCase().includes(q));
+    const list = cases.filter((c) => !q || [c.question, METHOD[c.method] || c.method].join(' ').toLowerCase().includes(q));
     $('cases').innerHTML = list.length
-      ? list.map((c) => `<button type="button" class="case-item" data-code="${esc(c.code)}">
+      ? list.map((c) => `<button type="button" class="case-item${ref && ref.reportId === c.id ? ' active' : ''}" data-id="${esc(c.id)}">
           <span class="q">${esc(METHOD[c.method] || c.method)}｜${esc(c.question || '（未填寫問題）')}</span>
-          <span class="st ${c.confirmedAt ? 'done' : 'wip'}">${c.confirmedAt ? '✓ 已確認' : '審閱中'}</span>
-          <span class="m">${esc(c.code)}・開啟於 ${esc(new Date(c.openedAt).toLocaleString('zh-TW', { hour12: false }))}</span>
+          <span class="st ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span>
+          <span class="m">${c.mode === 'platform' ? '平台申請' : '分享碼'}・${esc(new Date(c.createdAt).toLocaleString('zh-TW', { hour12: false }))}${c.spread ? `・${esc(c.spread)}` : ''}</span>
         </button>`).join('')
-      : `<p class="qc-note">${q ? '找不到符合的案件' : '尚無案件，請輸入分享碼開啟第一份報告'}</p>`;
+      : `<p class="qc-note">${q ? '找不到符合的案件' : '目前沒有待審閱的案件'}</p>`;
   }
   $('search').addEventListener('input', renderCases);
   $('cases').addEventListener('click', (e) => {
     const b = e.target.closest('.case-item');
-    if (!b) return;
-    $('code').value = b.dataset.code;
-    $('btn-open').click();
+    if (b) openCase({ reportId: b.dataset.id });
   });
-  renderCases();
+  setInterval(() => { if (!$('workbench').classList.contains('hidden')) loadCases(); }, 10000);
+
+  async function openCase(r) {
+    $('open-err').textContent = '';
+    try {
+      const d = await post('/api/pro/open', r);
+      ref = { reportId: d.reportId };
+      render(d.report, d.review);
+      $('meta').insertAdjacentHTML('beforeend', `<dt>來源</dt><dd>${d.mode === 'platform' ? '平台審閱申請' : '消費者提供分享碼'}</dd><dt>有效期限</dt><dd>${esc(new Date(d.expiresAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`);
+      loadCases();
+      $('case').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      $('case').classList.add('hidden');
+      $('open-err').textContent = e.message;
+      loadCases();
+    }
+  }
 
   // ---------- 服務者登入 ----------
   async function tryLogin(silent) {
@@ -219,6 +232,7 @@
       try { sessionStorage.setItem('starpath-pro-code', proCode); } catch (_) { /* 略過 */ }
       $('login-panel').classList.add('hidden');
       $('workbench').classList.remove('hidden');
+      loadCases();
     } catch (e) {
       try { sessionStorage.removeItem('starpath-pro-code'); } catch (_) { /* 略過 */ }
       if (!silent) $('login-err').textContent = e.message;
@@ -233,7 +247,7 @@
     $('final-panel').classList.remove('hidden');
     $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
     $('final-body').innerHTML = (current && current.cards ? window.StarPathCards.stripHtml(current.cards) : '') + md(review.editedText);
-    $('final-note').innerHTML = review.note ? `<p><strong>服務者備註：</strong>${esc(review.note)}</p>` : '';
+    $('final-note').innerHTML = review.note ? `<p><strong>命理師備註：</strong>${esc(review.note)}</p>` : '';
   }
 
   function render(report, review) {
@@ -269,20 +283,11 @@
   }
 
   $('btn-open').addEventListener('click', async () => {
-    $('open-err').textContent = '';
-    code = $('code').value.trim();
+    const code = $('code').value.trim();
     if (!code) { $('open-err').textContent = '請輸入分享碼'; return; }
     $('btn-open').disabled = true;
-    try {
-      const d = await post('/api/pro/open', { code });
-      render(d.report, d.review);
-      const prev = loadCases().find((x) => x.code === code.toUpperCase());
-      upsertCase({ code: code.toUpperCase(), method: d.report.method, question: d.report.question, openedAt: prev ? prev.openedAt : Date.now(), confirmedAt: d.review ? d.review.confirmedAt : null, expiresAt: d.expiresAt });
-      $('meta').insertAdjacentHTML('beforeend', `<dt>分享期限</dt><dd>${esc(new Date(d.expiresAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`);
-    } catch (e) {
-      $('case').classList.add('hidden');
-      $('open-err').textContent = e.message;
-    } finally { $('btn-open').disabled = false; }
+    await openCase({ code });
+    $('btn-open').disabled = false;
   });
   $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-open').click(); });
 
@@ -292,10 +297,9 @@
     $('review-err').textContent = '';
     $('btn-confirm').disabled = true;
     try {
-      const d = await post('/api/pro/review', { code, editedText: $('edited').value, note: $('note').value });
+      const d = await post('/api/pro/review', { ...ref, editedText: $('edited').value, note: $('note').value });
       showFinal(d.review);
-      const c = loadCases().find((x) => x.code === code.toUpperCase());
-      if (c) upsertCase({ ...c, confirmedAt: d.review.confirmedAt });
+      loadCases();
       $('final-panel').scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
       $('review-err').textContent = e.message;

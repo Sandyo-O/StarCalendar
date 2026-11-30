@@ -260,7 +260,7 @@
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次生成被退回：${errs.map(esc).join('；')}</p>`).join('');
       badge += `<details class="check-detail" open><summary>AI 解讀品質檢查報告</summary><div class="qc-list">${rows}
         <div class="qc-row"><span>詮釋是否合理、是否符合你的情境</span><span class="qc-manual">需人工判斷</span></div></div>${rejected}
-        <p class="qc-note">「通過」代表解讀與抽到的牌、牌義資料一致，不代表解讀內容一定正確。需要專業意見時，可以把報告分享給命理服務者審閱。</p></details>`;
+        <p class="qc-note">「通過」代表解讀與抽到的牌、牌義資料一致，不代表解讀內容一定正確。需要專業意見時，可以在下方申請命理師審閱。</p></details>`;
     }
     const structure = (chartStructure && chartStructure.facts.length)
       ? `<div class="structure-box"><strong>牌陣結構分析（程式計算）</strong><ul>${chartStructure.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>`
@@ -579,8 +579,13 @@
     document.getElementById('share-box').classList.toggle('hidden', !shareable);
     document.getElementById('share-output').classList.add('hidden');
     document.getElementById('share-output').innerHTML = '';
+    document.getElementById('request-output').innerHTML = '';
     document.getElementById('btn-share').disabled = false;
-    clearInterval(shareTimer);
+    document.getElementById('btn-request').disabled = false;
+    document.getElementById('btn-request').classList.remove('hidden');
+    document.getElementById('code-share').open = false;
+    trackers.forEach(clearInterval);
+    trackers = [];
     lastReading = { text: data.reading, chart: data.chart, check: data.check };
     document.getElementById('drink-output').classList.add('hidden');
     document.getElementById('drink-output').innerHTML = '';
@@ -625,8 +630,8 @@
 
   // 正式報告（消費者端）與 PDF 下載
   function finalReportHtml(review, cards) {
-    return `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${window.StarPathCards.stripHtml(cards)}${renderMarkdown(review.editedText)}${
-      review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(review.note)}</div>` : ''}
+    return `<div class="final-report"><div class="final-head">經命理師確認的正式報告</div>${window.StarPathCards.stripHtml(cards)}${renderMarkdown(review.editedText)}${
+      review.note ? `<div class="final-note"><strong>命理師備註：</strong>${esc(review.note)}</div>` : ''}
       <div class="final-actions"><button type="button" class="advice-apply" data-act="pdf">下載 PDF</button><span class="pdf-err"></span></div></div>`;
   }
   function bindPdf(container, review, meta) {
@@ -668,7 +673,7 @@
   }
   function saveMyShare(info) {
     const list = loadMyShares().filter((x) => x.reportId !== info.reportId);
-    list.unshift({ reportId: info.reportId, ownerToken: info.ownerToken, code: info.code, expiresAt: info.expiresAt, createdAt: new Date().toISOString(), ...(lastReportMeta || {}) });
+    list.unshift({ reportId: info.reportId, ownerToken: info.ownerToken, mode: info.mode, code: info.code, expiresAt: info.expiresAt, createdAt: new Date().toISOString(), ...(lastReportMeta || {}) });
     storeMyShares(list);
     renderMyShares();
   }
@@ -681,7 +686,7 @@
     const el = document.getElementById('my-shares-list');
     el.innerHTML = list.map((x, i) => `<div class="my-share" data-i="${i}">
         <div class="my-share-head"><strong>${esc(METHOD_NAME[x.method] || '解讀報告')}</strong>　${esc(x.question || '（未填寫問題）')}</div>
-        <div class="my-share-meta">${esc(x.code)}・建立於 ${esc(new Date(x.createdAt).toLocaleString('zh-TW', { hour12: false }))}</div>
+        <div class="my-share-meta">${x.mode === 'platform' ? '平台命理師審閱' : `分享碼 ${esc(x.code)}`}・建立於 ${esc(new Date(x.createdAt).toLocaleString('zh-TW', { hour12: false }))}</div>
         <div class="my-share-status">查詢中……</div>
         <div class="my-share-actions"></div>
         <div class="my-share-final"></div>
@@ -694,12 +699,12 @@
       try { s = await postJSON('/api/reports/status', { reportId: x.reportId, ownerToken: x.ownerToken }); } catch (_) { s = null; }
       const remove = '<button type="button" class="advice-apply" data-act="remove">移除紀錄</button>';
       if (!s) { st.innerHTML = '<span class="share-state off">已失效（已過期或伺服器已重新啟動）</span>'; act.innerHTML = remove; }
-      else if (s.revoked) { st.innerHTML = '<span class="share-state off">已撤銷授權</span>'; act.innerHTML = remove; }
+      else if (s.revoked) { st.innerHTML = `<span class="share-state off">${x.mode === 'platform' ? '已取消申請' : '已撤銷授權'}</span>`; act.innerHTML = remove; }
       else if (s.expired) { st.innerHTML = '<span class="share-state off">分享已過期</span>'; act.innerHTML = remove; }
       else {
-        st.innerHTML = s.review ? '<span class="share-state done">✓ 服務者已完成審閱</span>'
-          : (s.opened ? '<span class="share-state wait">服務者審閱中</span>' : '<span class="share-state wait">等待服務者開啟</span>');
-        act.innerHTML = `${s.review ? '<button type="button" class="advice-apply" data-act="view">查看正式報告</button>' : ''}<button type="button" class="advice-apply" data-act="copy">複製分享碼</button><button type="button" class="advice-apply danger" data-act="revoke">撤銷授權</button>`;
+        st.innerHTML = s.review ? '<span class="share-state done">✓ 命理師已完成審閱</span>'
+          : (s.opened ? '<span class="share-state wait">命理師審閱中</span>' : `<span class="share-state wait">${x.mode === 'platform' ? '等待命理師接案' : '等待命理師開啟'}</span>`);
+        act.innerHTML = `${s.review ? '<button type="button" class="advice-apply" data-act="view">查看正式報告</button>' : ''}${x.mode === 'platform' ? '' : '<button type="button" class="advice-apply" data-act="copy">複製分享碼</button>'}<button type="button" class="advice-apply danger" data-act="revoke">${x.mode === 'platform' ? '取消申請' : '撤銷授權'}</button>`;
       }
       act.onclick = async (e) => {
         const a = e.target.closest('button')?.dataset.act;
@@ -716,12 +721,11 @@
   }
   renderMyShares();
 
-  // ---------- 雙端流程：分享報告給命理服務者 ----------
-  let shareTimer = null;
-  let shareInfo = null;
+  // ---------- 雙端流程：申請命理師審閱／分享碼 ----------
+  let trackers = [];
   let lastReading = null;
 
-  // 下載 AI 解讀報告（尚未經服務者審閱）
+  // 下載 AI 解讀報告（尚未經命理師審閱）
   document.getElementById('btn-download-reading').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const errEl = document.getElementById('download-err');
@@ -745,7 +749,7 @@
         cards: lastReading.chart && lastReading.chart.cards,
         bodyHtml: renderMarkdown(lastReading.text),
         appendixHtml: ck && ck.items ? `<strong>AI 解讀品質檢查</strong>：${ck.items.map((t) => `${esc(t)}（${ck.passed ? '通過' : '未通過'}）`).join('、')}；詮釋是否合理需自行或請專業人士判斷。` : '',
-        foot: '本報告由 AI 產生，尚未經命理服務者審閱。',
+        foot: '本報告由 AI 產生，尚未經命理師審閱。',
         filename: `StarPath_AI_Reading_${new Date().toLocaleDateString('sv-SE')}.pdf`,
       });
     } catch (err) {
@@ -753,67 +757,71 @@
     } finally { btn.disabled = false; btn.textContent = '⬇ 下載這份報告 PDF'; }
   });
 
-  function renderShareStatus(s) {
-    const box = document.getElementById('share-status');
-    const final = document.getElementById('share-final');
-    if (!box) return;
-    if (s.revoked) {
-      box.innerHTML = '<span class="share-state off">已撤銷授權，服務者無法再開啟這份報告</span>';
-      document.getElementById('btn-revoke').disabled = true;
-      clearInterval(shareTimer);
-      return;
+  // 追蹤一份申請或分享的狀態：等待、審閱中、完成（顯示正式報告）、已取消
+  function mountTracker(container, info, headHtml) {
+    const isCode = info.mode === 'code';
+    container.innerHTML = `<div class="share-card">${headHtml}
+        <div class="share-actions">
+          ${isCode ? '<button type="button" class="advice-apply" data-act="copy">複製分享碼</button>' : ''}
+          <button type="button" class="advice-apply danger" data-act="revoke">${isCode ? '撤銷授權' : '取消申請'}</button>
+        </div>
+        <div class="share-status"></div>
+        <p class="share-hint">${isCode ? '持有分享碼的命理師只能看到這一份報告；' : '命理師只能看到這一份報告；'}有效至 ${esc(new Date(info.expiresAt).toLocaleString('zh-TW', { hour12: false }))}。</p>
+      </div>
+      <div class="share-final"></div>`;
+    const statusEl = container.querySelector('.share-status');
+    const finalEl = container.querySelector('.share-final');
+    const revokeBtn = container.querySelector('[data-act="revoke"]');
+    let timer = null;
+    async function poll() {
+      let s;
+      try { s = await postJSON('/api/reports/status', { reportId: info.reportId, ownerToken: info.ownerToken }); } catch (_) { return; }
+      if (s.revoked || s.expired) {
+        statusEl.innerHTML = `<span class="share-state off">${s.revoked ? (isCode ? '已撤銷授權，命理師無法再開啟' : '已取消申請') : '已過期'}</span>`;
+        revokeBtn.disabled = true; clearInterval(timer); return;
+      }
+      if (s.review) {
+        statusEl.innerHTML = '<span class="share-state done">✓ 命理師已完成審閱，正式報告如下</span>';
+        finalEl.innerHTML = finalReportHtml(s.review, lastReportMeta && lastReportMeta.cards);
+        bindPdf(finalEl, s.review, lastReportMeta);
+        clearInterval(timer); return;
+      }
+      statusEl.innerHTML = s.opened
+        ? '<span class="share-state wait">命理師已接案，審閱中……</span>'
+        : `<span class="share-state wait">${isCode ? '等待命理師以分享碼開啟' : '已送出，等待命理師接案'}</span>`;
     }
-    if (s.review) {
-      box.innerHTML = '<span class="share-state done">✓ 命理服務者已完成審閱，正式報告如下</span>';
-      final.innerHTML = finalReportHtml(s.review, lastReportMeta && lastReportMeta.cards);
-      bindPdf(final, s.review, lastReportMeta);
-      clearInterval(shareTimer);
-      return;
-    }
-    box.innerHTML = s.opened
-      ? '<span class="share-state wait">服務者已開啟報告，正在審閱中……</span>'
-      : '<span class="share-state wait">等待服務者以分享碼開啟</span>';
+    container.querySelector('.share-actions').addEventListener('click', async (e) => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (act === 'copy') { try { await navigator.clipboard.writeText(info.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = '請手動複製'; } }
+      if (act === 'revoke') { try { await postJSON('/api/reports/revoke', { reportId: info.reportId, ownerToken: info.ownerToken }); poll(); renderMyShares(); } catch (err) { alert(err.message); } }
+    });
+    poll();
+    timer = setInterval(poll, 4000);
+    trackers.push(timer);
   }
 
-  async function pollShare() {
-    if (!shareInfo) return;
-    try { renderShareStatus(await postJSON('/api/reports/status', { reportId: shareInfo.reportId, ownerToken: shareInfo.ownerToken })); } catch (_) { /* 忽略暫時錯誤 */ }
-  }
-
-  document.getElementById('btn-share').addEventListener('click', async () => {
-    const btn = document.getElementById('btn-share');
-    const out = document.getElementById('share-output');
+  async function startShare(mode, btn, out) {
     btn.disabled = true;
     try {
-      shareInfo = await postJSON('/api/reports/share', { sessionId, days: Number(document.getElementById('share-days').value) });
-      saveMyShare(shareInfo);
+      const body = { sessionId, mode };
+      if (mode === 'code') body.days = Number(document.getElementById('share-days').value);
+      const info = await postJSON('/api/reports/share', body);
+      saveMyShare(info);
       out.classList.remove('hidden');
-      out.innerHTML = `<div class="share-card">
-          <div class="share-label">把這組分享碼交給你信任的命理服務者</div>
-          <div class="share-code">${esc(shareInfo.code)}</div>
-          <div class="share-actions">
-            <button type="button" id="btn-copy-code" class="advice-apply">複製分享碼</button>
-            <button type="button" id="btn-revoke" class="advice-apply danger">撤銷授權</button>
-          </div>
-          <div id="share-status" class="share-status"></div>
-          <p class="share-hint">服務者只能看到這一份報告；分享期限 ${esc(shareInfo.days)} 天，至 ${new Date(shareInfo.expiresAt).toLocaleString('zh-TW', { hour12: false })}，你可以隨時撤銷。</p>
-        </div>
-        <div id="share-final"></div>`;
-      document.getElementById('btn-copy-code').addEventListener('click', async (e) => {
-        try { await navigator.clipboard.writeText(shareInfo.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = '請手動複製'; }
-      });
-      document.getElementById('btn-revoke').addEventListener('click', async () => {
-        try { await postJSON('/api/reports/revoke', { reportId: shareInfo.reportId, ownerToken: shareInfo.ownerToken }); pollShare(); } catch (err) { alert(err.message); }
-      });
-      pollShare();
-      clearInterval(shareTimer);
-      shareTimer = setInterval(pollShare, 4000);
+      const head = mode === 'code'
+        ? `<div class="share-label">把這組分享碼交給你熟識的命理師</div><div class="share-code">${esc(info.code)}</div>`
+        : '';
+      mountTracker(out, info, head);
+      if (mode === 'platform') btn.classList.add('hidden');
     } catch (e) {
       out.classList.remove('hidden');
       out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
       btn.disabled = false;
     }
-  });
+  }
+
+  document.getElementById('btn-request').addEventListener('click', (e) => startShare('platform', e.currentTarget, document.getElementById('request-output')));
+  document.getElementById('btn-share').addEventListener('click', (e) => startShare('code', e.currentTarget, document.getElementById('share-output')));
 
   // 品牌互動行銷示範
   document.getElementById('btn-drink').addEventListener('click', async () => {

@@ -114,11 +114,13 @@ app.post('/api/tarot/drink', rateLimit, async (req, res) => {
 app.post('/api/reports/share', (req, res) => {
   const session = sessions.chats.get(req.body.sessionId);
   if (!session || !session.report) return res.status(400).json({ error: '這次的解讀已經過期或無法分享，請重新占卜。' });
-  if (session.shared) return res.json(session.shared);
-  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() }, req.body.days);
-  session.shared = { reportId: r.id, code: r.code, ownerToken: r.ownerToken, days: r.days, expiresAt: r.expiresAt };
-  metrics.share('建立分享碼');
-  res.json(session.shared);
+  const mode = req.body.mode === 'platform' ? 'platform' : 'code';
+  session.shared = session.shared || {};
+  if (session.shared[mode]) return res.json(session.shared[mode]);
+  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() }, req.body.days, mode);
+  session.shared[mode] = { mode, reportId: r.id, ownerToken: r.ownerToken, days: r.days, expiresAt: r.expiresAt, ...(mode === 'code' ? { code: r.code } : {}) };
+  metrics.share(mode === 'platform' ? '申請平台審閱' : '建立分享碼');
+  res.json(session.shared[mode]);
 });
 
 app.post('/api/reports/revoke', (req, res) => {
@@ -152,18 +154,22 @@ function requirePro(req, res, next) {
 
 app.post('/api/pro/login', rateLimit, requirePro, (req, res) => res.json({ ok: true }));
 
+app.post('/api/pro/queue', requirePro, (req, res) => res.json({ cases: reports.queue() }));
+
+const caseRef = (body) => (body.reportId ? { id: String(body.reportId) } : { code: body.code });
+
 app.post('/api/pro/open', rateLimit, requirePro, (req, res) => {
-  const f = reports.open(req.body.code);
+  const f = reports.open(caseRef(req.body));
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者開啟報告');
-  res.json({ report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
+  res.json({ reportId: f.report.id, mode: f.report.mode, report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
 });
 
 app.post('/api/pro/review', requirePro, (req, res) => {
   const editedText = String(req.body.editedText || '').slice(0, 20000);
   const note = String(req.body.note || '').slice(0, 2000);
   if (!editedText.trim()) return res.status(400).json({ error: '正式報告內容不可空白' });
-  const f = reports.review(req.body.code, { editedText, note });
+  const f = reports.review(caseRef(req.body), { editedText, note });
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者確認正式報告');
   res.json({ review: f.report.review });

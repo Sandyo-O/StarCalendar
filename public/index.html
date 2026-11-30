@@ -19,8 +19,8 @@
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
       <details id="my-shares" class="my-shares hidden">
-        <summary>📂 我的分享報告（<span id="my-shares-count">0</span>）</summary>
-        <p class="my-shares-hint">查看分享狀態、撤銷授權、閱讀服務者確認的正式報告。紀錄只存在這台裝置的瀏覽器。</p>
+        <summary>📂 我的審閱申請與分享（<span id="my-shares-count">0</span>）</summary>
+        <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。紀錄只存在這台裝置的瀏覽器。</p>
         <div id="my-shares-list"></div>
       </details>
       <div class="method-grid">
@@ -317,16 +317,26 @@
           <button type="button" id="btn-download-reading" class="btn-secondary">⬇ 下載這份報告 PDF</button>
           <span id="download-err" class="pdf-err"></span>
         </div>
-        <div class="share-setup">
-          <label for="share-days">分享期限</label>
-          <select id="share-days">
-            <option value="1">1 天</option>
-            <option value="3">3 天</option>
-            <option value="7" selected>7 天</option>
-          </select>
+        <div class="request-card">
+          <div class="request-title">想請專業命理師幫你看看？</div>
+          <p class="request-desc">把這份 AI 解讀送到平台，由命理師接案、審閱並補充後，回覆經確認的正式報告。不需要自己找命理師，也可以隨時取消申請。</p>
+          <button id="btn-request" class="btn-secondary">🔮 申請命理師審閱</button>
+          <div id="request-output"></div>
+          <p class="demo-note">展示版本：由示範命理師帳號接案審閱。</p>
         </div>
-        <button id="btn-share" class="btn-secondary">📤 分享給命理服務者，請專人審閱這份報告</button>
-        <div id="share-output" class="share-output hidden"></div>
+        <details id="code-share" class="code-share">
+          <summary>已經有熟識的命理師？產生分享碼給他</summary>
+          <div class="share-setup">
+            <label for="share-days">分享期限</label>
+            <select id="share-days">
+              <option value="1">1 天</option>
+              <option value="3">3 天</option>
+              <option value="7" selected>7 天</option>
+            </select>
+          </div>
+          <button id="btn-share" class="btn-secondary">產生分享碼</button>
+          <div id="share-output" class="share-output hidden"></div>
+        </details>
       </div>
 
       <div id="drink-box" class="drink-box hidden">

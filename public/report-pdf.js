@@ -3,7 +3,7 @@
 (function () {
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const DEFAULT_FOOT = '本報告由 AI 產生草稿、經命理服務者審閱確認。';
+  const DEFAULT_FOOT = '本報告由 AI 產生草稿、經命理師審閱確認。';
   function build({ title, metaRows = [], cards = null, bodyHtml = '', note = '', appendixHtml = '', foot = DEFAULT_FOOT }) {
     const C = window.StarPathCards;
     const el = document.createElement('div');
@@ -33,7 +33,7 @@
         <table>${metaRows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
         ${C && cards && cards.length ? `<div class="cards-title">抽到的牌</div>${C.stripHtml(cards)}` : ''}
         ${bodyHtml}
-        ${note ? `<div class="note"><strong>服務者備註：</strong>${esc(note)}</div>` : ''}
+        ${note ? `<div class="note"><strong>命理師備註：</strong>${esc(note)}</div>` : ''}
         ${appendixHtml ? `<div class="appendix">${appendixHtml}</div>` : ''}
         <div class="foot">${esc(foot)}占卜內容僅供娛樂與自我反思參考，不構成醫療、法律或投資建議。產生時間：${esc(new Date().toLocaleString('zh-TW', { hour12: false }))}</div>
       </div>`;

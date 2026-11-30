@@ -147,15 +147,15 @@ test('報告分享：分享碼雜湊保存、可開啟、可審閱、撤銷後�
   const reports = require('../lib/reports');
   const r = reports.create({ method: 'tarot', question: 'Q', reading: 'AI 草稿' });
   assert.match(r.code, /^SP-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.ok(reports.open(r.code.toLowerCase().replace(/-/g, ' ')).report); // 大小寫與分隔符號不影響
-  assert.ok(reports.open('SP-AAAA-BBBB-CCCC').error);
-  reports.review(r.code, { editedText: '服務者版本', note: '備註' });
+  assert.ok(reports.open({ code: r.code.toLowerCase().replace(/-/g, ' ') }).report); // 大小寫與分隔符號不影響
+  assert.ok(reports.open({ code: 'SP-AAAA-BBBB-CCCC' }).error);
+  reports.review({ code: r.code }, { editedText: '服務者版本', note: '備註' });
   const st = reports.status(r.id, r.ownerToken);
   assert.strictEqual(st.review.editedText, '服務者版本');
-  assert.strictEqual(reports.open(r.code).report.snapshot.reading, 'AI 草稿'); // AI 原始版本保留
+  assert.strictEqual(reports.open({ code: r.code }).report.snapshot.reading, 'AI 草稿'); // AI 原始版本保留
   assert.strictEqual(reports.revoke(r.id, 'wrong-token'), false);
   assert.strictEqual(reports.revoke(r.id, r.ownerToken), true);
-  assert.match(reports.open(r.code).error, /撤銷/);
+  assert.match(reports.open({ code: r.code }).error, /取消/);
 });
 
 test('分享期限只接受 1、3、7 天', () => {
@@ -166,4 +166,19 @@ test('分享期限只接受 1、3、7 天', () => {
   const r = reports.create({ reading: 'x' }, 1);
   const hours = (Date.parse(r.expiresAt) - Date.now()) / 3600000;
   assert.ok(hours > 23.9 && hours <= 24);
+});
+
+test('平台審閱：申請後出現在命理師清單，可依編號開啟與確認', () => {
+  const reports = require('../lib/reports');
+  const r = reports.create({ method: 'tarot', question: '平台案件', reading: 'AI 草稿' }, 7, 'platform');
+  let item = reports.queue().find((c) => c.id === r.id);
+  assert.strictEqual(item.status, 'pending');
+  reports.open({ id: r.id });
+  assert.strictEqual(reports.queue().find((c) => c.id === r.id).status, 'reviewing');
+  reports.review({ id: r.id }, { editedText: '命理師版本', note: '' });
+  assert.strictEqual(reports.queue().find((c) => c.id === r.id).status, 'done');
+  reports.revoke(r.id, r.ownerToken);
+  assert.ok(!reports.queue().some((c) => c.id === r.id));
+  const codeOnly = reports.create({ reading: 'x' }, 7, 'code');
+  assert.ok(!reports.queue().some((c) => c.id === codeOnly.id)); // 分享碼案件未開啟前不出現在清單
 });
