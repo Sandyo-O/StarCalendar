@@ -4,7 +4,8 @@
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const DEFAULT_FOOT = '本報告由 AI 產生草稿、經命理服務者審閱確認。';
-  function build({ title, metaRows = [], bodyHtml = '', note = '', appendixHtml = '', foot = DEFAULT_FOOT }) {
+  function build({ title, metaRows = [], cards = null, bodyHtml = '', note = '', appendixHtml = '', foot = DEFAULT_FOOT }) {
+    const C = window.StarPathCards;
     const el = document.createElement('div');
     el.innerHTML = `
       <style>
@@ -20,12 +21,17 @@
         .pdf .basis { font-size: 11.5px; color: #666; border-left: 3px solid #c9ac7c; padding-left: 8px; }
         .pdf .note { margin-top: 16px; padding: 10px 12px; background: #f4f8f5; border: 1px solid #cfe0d4; border-radius: 4px; page-break-inside: avoid; }
         .pdf .appendix { margin-top: 22px; padding-top: 10px; border-top: 1px solid #ddd; font-size: 11.5px; color: #555; page-break-inside: avoid; }
+        ${C ? C.css : ''}
+        .pdf .rc-pos { color: #777 !important; }
+        .pdf .rc-name { color: #222 !important; }
+        .pdf .cards-title { font-family: 'Noto Serif TC', 'Noto Serif CJK TC', serif; font-size: 15px; color: #6b5226; margin: 6px 0 0; }
         .pdf .foot { margin-top: 18px; font-size: 10.5px; color: #888; }
       </style>
       <div class="pdf">
         <div class="brand">星曆 StarPath</div>
         <h1>${esc(title)}</h1>
         <table>${metaRows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
+        ${C && cards && cards.length ? `<div class="cards-title">抽到的牌</div>${C.stripHtml(cards)}` : ''}
         ${bodyHtml}
         ${note ? `<div class="note"><strong>服務者備註：</strong>${esc(note)}</div>` : ''}
         ${appendixHtml ? `<div class="appendix">${appendixHtml}</div>` : ''}

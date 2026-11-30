@@ -32,6 +32,8 @@
   .cards { display: grid; gap: 6px; font-size: .9rem; }
   .cards div { padding: 6px 10px; background: var(--panel-alt); border-radius: 6px; }
   .rev { color: var(--bad); } .up { color: var(--good); }
+  .rc-pos { color: var(--dim) !important; }
+  .rc-name { color: var(--text); }
   ul.facts { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(--dim); }
   .qc { display: grid; gap: 6px; }
   .qc-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; background: var(--panel-alt); border-radius: 6px; font-size: .9rem; }
@@ -145,10 +147,12 @@
   </div>
   </div>
 </main>
+<script src="/card-face.js"></script>
 <script src="/vendor/html2pdf.bundle.min.js"></script>
 <script src="/report-pdf.js"></script>
 <script>
 (() => {
+  window.StarPathCards.injectCss();
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -228,7 +232,7 @@
     lastReview = review;
     $('final-panel').classList.remove('hidden');
     $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
-    $('final-body').innerHTML = md(review.editedText);
+    $('final-body').innerHTML = (current && current.cards ? window.StarPathCards.stripHtml(current.cards) : '') + md(review.editedText);
     $('final-note').innerHTML = review.note ? `<p><strong>服務者備註：</strong>${esc(review.note)}</p>` : '';
   }
 
@@ -241,7 +245,7 @@
       <dt>建立時間</dt><dd>${esc(new Date(report.createdAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`;
 
     if (report.method === 'tarot') {
-      $('facts').innerHTML = `<p class="label">抽牌結果（伺服器鎖定）</p><div class="cards">${report.cards.map((c) => `<div>${esc(c.position)}：<strong>${esc(c.name)}</strong> <span class="${c.reversed ? 'rev' : 'up'}">${c.reversed ? '逆位' : '正位'}</span>　<span style="color:var(--dim)">${esc(c.meaning)}</span></div>`).join('')}</div>${
+      $('facts').innerHTML = `<p class="label">抽牌結果（伺服器鎖定）</p>${window.StarPathCards.stripHtml(report.cards)}<div class="cards">${report.cards.map((c) => `<div>${esc(c.position)}：<strong>${esc(c.name)}</strong> <span class="${c.reversed ? 'rev' : 'up'}">${c.reversed ? '逆位' : '正位'}</span>　<span style="color:var(--dim)">${esc(c.meaning)}</span></div>`).join('')}</div>${
         report.structure && report.structure.facts.length ? `<p class="label">牌陣結構分析（程式計算）</p><ul class="facts">${report.structure.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`;
       const ck = report.check || {};
       const items = (ck.items || []).map((t) => `<div class="qc-row"><span>${esc(t)}</span><span class="${ck.passed ? 'ok' : 'no'}">${ck.passed ? '✓ 通過' : '未通過'}</span></div>`).join('');
@@ -316,6 +320,7 @@
           ...(cards ? [['抽牌結果', cards]] : []),
           ['確認時間', new Date(lastReview.confirmedAt).toLocaleString('zh-TW', { hour12: false })],
         ],
+        cards: current.cards || null,
         bodyHtml: md(lastReview.editedText),
         note: lastReview.note,
         appendixHtml: qc,

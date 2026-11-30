@@ -105,36 +105,8 @@
   }
 
   // ---------- 牌面繪製（原創設計，不使用他人牌卡圖） ----------
-  const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
-  const SUIT_CLASS = { 權杖: 'wands', 聖杯: 'cups', 寶劍: 'swords', 錢幣: 'pentacles' };
-  const COURT = { '侍者／侍衛': { label: '侍者', icon: '📜' }, 騎士: { label: '騎士', icon: '🐎' }, 皇后: { label: '皇后', icon: '👑' }, 國王: { label: '國王', icon: '🔱' } };
-
-  function cardFaceHtml(c) {
-    if (c.arcana === 'major') {
-      return `<div class="face-art major">
-        <div class="face-num">${ROMAN[c.number] ?? ''}</div>
-        <div class="face-symbol">${esc(c.symbol)}</div>
-        <div class="face-name">${esc(c.name)}</div>
-      </div>`;
-    }
-    const suitCls = SUIT_CLASS[c.suit] || '';
-    const court = COURT[c.rank];
-    let center;
-    if (court) {
-      center = `<div class="face-court">${court.icon}</div><div class="face-pip-row">${esc(c.symbol)}</div>`;
-    } else if (c.rank === 'Ace／首牌') {
-      center = `<div class="face-ace">${esc(c.symbol)}</div>`;
-    } else {
-      const n = Number(c.rank) || 1;
-      center = `<div class="face-pips n${n}">${Array.from({ length: n }, () => `<span>${esc(c.symbol)}</span>`).join('')}</div>`;
-    }
-    const corner = court ? court.label : (c.rank === 'Ace／首牌' ? 'A' : c.rank);
-    return `<div class="face-art minor ${suitCls}">
-      <div class="face-num">${esc(corner)}</div>
-      ${center}
-      <div class="face-name">${esc(c.name.replace('／首牌', '').replace('／侍衛', ''))}</div>
-    </div>`;
-  }
+  // 牌面繪製改用共用元件（card-face.js），網站、工作台與 PDF 一致
+  const cardFaceHtml = (c) => window.StarPathCards.faceHtml(c);
 
   // ---------- 抽牌流程：洗牌 → 攤牌 → 使用者選牌 → 翻牌 ----------
   let pickTotal = 0;
@@ -595,7 +567,7 @@
     }
 
     sessionId = data.sessionId || null;
-    lastReportMeta = { method: currentMethodForShare(), question: currentQuestionForShare() };
+    lastReportMeta = { method: currentMethodForShare(), question: currentQuestionForShare(), cards: (data.chart && data.chart.cards) || null };
     // 塔羅才提供對照示範
     const isTarot = !!(data.chart && data.chart.cards && data.check);
     // 對照按鈕只在展示模式（網址加上 ?demo=1）顯示，一般使用者看不到
@@ -652,8 +624,8 @@
   }
 
   // 正式報告（消費者端）與 PDF 下載
-  function finalReportHtml(review) {
-    return `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${renderMarkdown(review.editedText)}${
+  function finalReportHtml(review, cards) {
+    return `<div class="final-report"><div class="final-head">經命理服務者確認的正式報告</div>${window.StarPathCards.stripHtml(cards)}${renderMarkdown(review.editedText)}${
       review.note ? `<div class="final-note"><strong>服務者備註：</strong>${esc(review.note)}</div>` : ''}
       <div class="final-actions"><button type="button" class="advice-apply" data-act="pdf">下載 PDF</button><span class="pdf-err"></span></div></div>`;
   }
@@ -673,6 +645,7 @@
             ['提問', (meta && meta.question) || '（未填寫，綜合運勢）'],
             ['確認時間', new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })],
           ],
+          cards: meta && meta.cards,
           bodyHtml: renderMarkdown(review.editedText),
           note: review.note,
           filename: `StarPath_Report_${new Date(review.confirmedAt).toLocaleDateString('sv-SE')}.pdf`,
@@ -735,7 +708,7 @@
         if (a === 'revoke') { try { await postJSON('/api/reports/revoke', { reportId: x.reportId, ownerToken: x.ownerToken }); renderMyShares(); } catch (err) { alert(err.message); } }
         if (a === 'view') {
           const box = row.querySelector('.my-share-final');
-          box.innerHTML = finalReportHtml(s.review);
+          box.innerHTML = finalReportHtml(s.review, x.cards);
           bindPdf(box, s.review, x);
         }
       };
@@ -769,6 +742,7 @@
           ...(cards ? [['抽牌結果', cards]] : []),
           ['產生時間', new Date().toLocaleString('zh-TW', { hour12: false })],
         ],
+        cards: lastReading.chart && lastReading.chart.cards,
         bodyHtml: renderMarkdown(lastReading.text),
         appendixHtml: ck && ck.items ? `<strong>AI 解讀品質檢查</strong>：${ck.items.map((t) => `${esc(t)}（${ck.passed ? '通過' : '未通過'}）`).join('、')}；詮釋是否合理需自行或請專業人士判斷。` : '',
         foot: '本報告由 AI 產生，尚未經命理服務者審閱。',
@@ -791,7 +765,7 @@
     }
     if (s.review) {
       box.innerHTML = '<span class="share-state done">✓ 命理服務者已完成審閱，正式報告如下</span>';
-      final.innerHTML = finalReportHtml(s.review);
+      final.innerHTML = finalReportHtml(s.review, lastReportMeta && lastReportMeta.cards);
       bindPdf(final, s.review, lastReportMeta);
       clearInterval(shareTimer);
       return;
