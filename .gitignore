@@ -7,3 +7,6 @@ key-claude.txt
 /functions/
 .dev.vars
 eval-results.csv
+eval-summary.md
+eval-failures.md
+eval-raw.json

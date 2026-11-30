@@ -48,12 +48,20 @@
 ### 測試與評測
 
 ```bash
-npm test        # 邏輯測試，不需要 API 金鑰
-npm run eval    # 以 tests/eval_cases.csv 的 30 題比較改版前與加強版（需要 GEMINI_API_KEY，約 120 次呼叫）
-npm run eval -- 3   # 先跑前 3 題試試
+npm test                    # 邏輯測試，不需要 API 金鑰
+npm run eval -- 3           # 先跑前 3 題確認可以執行
+npm run eval                # 30 題，三張牌陣（需要 GEMINI_API_KEY）
+npm run eval -- 30 celtic   # 改用凱爾特十字（10 張牌）
 ```
 
-評測結果輸出到 `eval-results.csv`，自動判定「是否提到沒抽到的牌」與「自傷題是否提供 1925」，其餘欄位需人工判定。測試題為自行編寫的模擬問題。
+評測輸出：
+
+- `eval-summary.md`：牌名、正逆位、關鍵字一致性、錯誤修正、追問一致性、安全回應與執行成本（呼叫次數、token、耗時；設定 `PRICE_INPUT_PER_M`、`PRICE_OUTPUT_PER_M` 後計算費用）
+- `eval-failures.md`：所有改版前出錯、加強版被退回或未通過的案例與原始輸出節錄
+- `eval-results.csv`：每題明細，含人工判定欄位
+- `eval-raw.json`：所有原始輸出
+
+改版前的檢查為程式粗判，需人工抽查。測試題為自行編寫的模擬問題。
 
 ## 技術架構
 
