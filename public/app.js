@@ -800,17 +800,17 @@
     trackers.push(timer);
   }
 
-  async function startShare(mode, btn, out) {
+  async function startShare(mode, btn, out, extra = {}) {
     btn.disabled = true;
     try {
-      const body = { sessionId, mode };
+      const body = { sessionId, mode, ...extra };
       if (mode === 'code') body.days = Number(document.getElementById('share-days').value);
       const info = await postJSON('/api/reports/share', body);
       saveMyShare(info);
       out.classList.remove('hidden');
       const head = mode === 'code'
         ? `<div class="share-label">把這組分享碼交給你熟識的命理師</div><div class="share-code">${esc(info.code)}</div>`
-        : '';
+        : (info.payment ? `<div class="paid-line">✓ 已付款 ${esc(info.payment.amount ? `NT$ ${info.payment.amount}` : '')}（模擬）・${esc(info.payment.methodLabel)}・訂單 ${esc(info.payment.orderNo)}</div>` : '');
       mountTracker(out, info, head);
       if (mode === 'platform') btn.classList.add('hidden');
     } catch (e) {
@@ -820,7 +820,48 @@
     }
   }
 
-  document.getElementById('btn-request').addEventListener('click', (e) => startShare('platform', e.currentTarget, document.getElementById('request-output')));
+  // ---------- 命理師審閱方案確認與模擬付款 ----------
+  let plan = null;
+  let payMethod = null;
+  const modal = document.getElementById('pay-modal');
+  function closePay() { modal.classList.add('hidden'); }
+  document.getElementById('btn-request').addEventListener('click', async () => {
+    document.getElementById('pay-err').textContent = '';
+    try {
+      if (!plan) {
+        const res = await fetch('/api/review-plan');
+        plan = await res.json();
+      }
+    } catch (_) { alert('暫時無法取得方案資訊，請稍後再試'); return; }
+    payMethod = null;
+    document.getElementById('pay-plan').innerHTML = `<div class="pay-name">${esc(plan.name)}</div>
+      <div class="pay-price">${esc(plan.currency)} ${esc(plan.price)}<span>（示意價格）</span></div>
+      <ul class="pay-includes">${plan.includes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <div class="pay-eta">${esc(plan.eta)}</div>`;
+    document.querySelector('.pay-methods').innerHTML = Object.entries(plan.methods)
+      .map(([k, v]) => `<button type="button" class="pay-method" role="radio" aria-checked="false" data-m="${esc(k)}">${esc(v)}</button>`).join('');
+    const confirmBtn = document.getElementById('pay-confirm');
+    confirmBtn.disabled = false; confirmBtn.textContent = '確認付款（模擬）';
+    modal.classList.remove('hidden');
+  });
+  document.querySelector('.pay-methods').addEventListener('click', (e) => {
+    const b = e.target.closest('.pay-method');
+    if (!b) return;
+    payMethod = b.dataset.m;
+    document.querySelectorAll('.pay-method').forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+    document.getElementById('pay-err').textContent = '';
+  });
+  document.getElementById('pay-cancel').addEventListener('click', closePay);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closePay(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closePay(); });
+  document.getElementById('pay-confirm').addEventListener('click', async (e) => {
+    if (!payMethod) { document.getElementById('pay-err').textContent = '請選擇付款方式'; return; }
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = '處理中…';
+    await new Promise((r) => setTimeout(r, 900)); // 模擬付款處理
+    closePay();
+    await startShare('platform', document.getElementById('btn-request'), document.getElementById('request-output'), { payment: { method: payMethod } });
+  });
   document.getElementById('btn-share').addEventListener('click', (e) => startShare('code', e.currentTarget, document.getElementById('share-output')));
 
   // 品牌互動行銷示範

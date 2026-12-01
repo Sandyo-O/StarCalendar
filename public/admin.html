@@ -134,7 +134,7 @@
   }
 
   function tagClass(result) {
-    if (/第一次即通過|已提醒|未呼叫 AI|確認正式報告/.test(result)) return 'good';
+    if (/第一次即通過|已提醒|未呼叫 AI|確認正式報告|付款成功/.test(result)) return 'good';
     if (/重寫|重新生成/.test(result)) return 'warn';
     if (/未通過|拒答/.test(result)) return 'bad';
     return '';
@@ -155,6 +155,7 @@
         tile('改顯示基本牌義', fmt(t.fallback), '兩次皆未通過'),
         tile('安全回應', fmt(s.safety.crisis), `敏感提問提醒 ${fmt(s.safety.sensitive)} 次`),
         tile('API 呼叫', fmt(s.api.calls), `平均 ${s.api.calls ? (s.api.ms / s.api.calls / 1000).toFixed(1) : '—'} 秒・失敗 ${s.api.failures}`),
+        tile('審閱收入（模擬）', `NT$ ${fmt(s.payment.revenue)}`, `付款 ${fmt(s.payment.orders)} 筆・展示用，未實際收款`),
         tile('報告分享', fmt(s.share['建立分享碼']), `服務者確認 ${fmt(s.share['服務者確認正式報告'])}・撤銷 ${fmt(s.share['消費者撤銷授權'])}`),
         tile('Token 用量', fmt(s.api.inputTokens + s.api.outputTokens), `輸入 ${fmt(s.api.inputTokens)}・輸出 ${fmt(s.api.outputTokens)}`),
       ].join('');

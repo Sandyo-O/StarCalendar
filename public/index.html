@@ -319,10 +319,10 @@
         </div>
         <div class="request-card">
           <div class="request-title">想請專業命理師幫你看看？</div>
-          <p class="request-desc">把這份 AI 解讀送到平台，由命理師接案、審閱並補充後，回覆經確認的正式報告。不需要自己找命理師，也可以隨時取消申請。</p>
+          <p class="request-desc">把這份 AI 解讀送到平台，由命理師接案、審閱並補充後，回覆經確認的正式報告。不需要自己找命理師，也可以隨時取消申請。AI 解讀免費，命理師審閱為付費加值服務。</p>
           <button id="btn-request" class="btn-secondary">🔮 申請命理師審閱</button>
           <div id="request-output"></div>
-          <p class="demo-note">展示版本：由示範命理師帳號接案審閱。</p>
+          <p class="demo-note">展示版本：由示範命理師帳號接案審閱；付款為模擬流程，不會實際扣款。</p>
         </div>
         <details id="code-share" class="code-share">
           <summary>已經有熟識的命理師？產生分享碼給他</summary>
@@ -366,6 +366,21 @@
   <script src="data/tarot.js"></script>
   <script src="vendor/html2pdf.bundle.min.js" defer></script>
   <script src="report-pdf.js" defer></script>
+  <!-- 命理師審閱方案確認與模擬付款（展示用，不串接金流） -->
+  <div id="pay-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <div class="modal-box">
+      <div class="pay-demo">展示版：不會實際扣款，也不會收集任何付款資料</div>
+      <h3 id="pay-title">確認審閱方案</h3>
+      <div id="pay-plan"></div>
+      <div class="pay-methods" role="radiogroup" aria-label="付款方式"></div>
+      <div id="pay-err" class="pay-err"></div>
+      <div class="pay-actions">
+        <button type="button" id="pay-cancel" class="advice-apply">取消</button>
+        <button type="button" id="pay-confirm" class="btn-primary">確認付款（模擬）</button>
+      </div>
+    </div>
+  </div>
+
   <script src="card-face.js"></script>
   <script src="app.js"></script>
 </body>

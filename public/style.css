@@ -703,3 +703,22 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 .code-share { margin-top: 14px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 10px; }
 .code-share summary { cursor: pointer; color: var(--text-dim); font-size: 0.9rem; }
 .code-share[open] summary { margin-bottom: 10px; }
+
+/* 命理師審閱方案與模擬付款 */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(5, 6, 10, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal.hidden { display: none; }
+.modal-box { width: 100%; max-width: 440px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 14px; padding: 22px 22px 18px; }
+.modal-box h3 { font-family: 'Noto Serif TC', serif; margin: 12px 0 10px; color: var(--accent-soft); }
+.pay-demo { font-size: 0.8rem; color: #1a1712; background: var(--accent-soft); border-radius: 6px; padding: 6px 10px; text-align: center; font-weight: 600; }
+.pay-name { font-weight: 600; }
+.pay-price { font-size: 1.8rem; font-weight: 700; color: var(--accent-soft); font-variant-numeric: tabular-nums; }
+.pay-price span { font-size: 0.8rem; font-weight: 400; color: var(--text-dim); margin-left: 6px; }
+.pay-includes { margin: 8px 0; padding-left: 1.2em; font-size: 0.9rem; line-height: 1.7; }
+.pay-eta { font-size: 0.82rem; color: var(--text-dim); }
+.pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 6px; }
+.pay-method { padding: 10px 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-main); border-radius: 8px; font: inherit; font-size: 0.88rem; cursor: pointer; }
+.pay-method.active { border-color: var(--accent); background: rgba(201, 172, 124, 0.14); color: var(--accent-soft); }
+.pay-err { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
+.pay-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+.pay-actions .btn-primary { width: auto; padding: 10px 18px; margin-top: 0; }
+.paid-line { font-size: 0.88rem; color: var(--success); margin-bottom: 8px; }

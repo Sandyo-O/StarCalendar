@@ -5,6 +5,7 @@ const multer = require('multer');
 
 const { computeBaZi } = require('./lib/bazi');
 const { computeZiWei } = require('./lib/ziwei');
+const crypto = require('crypto');
 const metrics = require('./lib/metrics');
 const askGemini = metrics.track(require('./lib/gemini').askGemini);
 const { PERSONA, STYLES, withStyle } = require('./lib/prompts');
@@ -111,15 +112,40 @@ app.post('/api/tarot/drink', rateLimit, async (req, res) => {
 // ---------------------------------------------------------------------------
 // 雙端流程：消費者分享報告 → 命理服務者審閱、修改、確認
 // ---------------------------------------------------------------------------
+// 命理師審閱方案（展示用模擬付款：不串接金流、不收集付款資料）
+const REVIEW_PLAN = {
+  name: '命理師審閱',
+  price: Number(process.env.REVIEW_PRICE || 299),
+  currency: 'NT$',
+  eta: '通常 24 小時內回覆（示意）',
+  includes: ['命理師檢視牌面、AI 解讀與品質檢查紀錄', '修改、補充並確認正式報告', '可下載經確認的 PDF 報告'],
+  methods: { card: '信用卡', linepay: 'LINE Pay', cvs: '超商代碼' },
+};
+app.get('/api/review-plan', (req, res) => res.json({ ...REVIEW_PLAN, mock: true }));
+
 app.post('/api/reports/share', (req, res) => {
   const session = sessions.chats.get(req.body.sessionId);
   if (!session || !session.report) return res.status(400).json({ error: '這次的解讀已經過期或無法分享，請重新占卜。' });
   const mode = req.body.mode === 'platform' ? 'platform' : 'code';
   session.shared = session.shared || {};
   if (session.shared[mode]) return res.json(session.shared[mode]);
-  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() }, req.body.days, mode);
-  session.shared[mode] = { mode, reportId: r.id, ownerToken: r.ownerToken, days: r.days, expiresAt: r.expiresAt, ...(mode === 'code' ? { code: r.code } : {}) };
+  let payment = null;
+  if (mode === 'platform') {
+    const method = req.body.payment && req.body.payment.method;
+    if (!REVIEW_PLAN.methods[method]) return res.status(400).json({ error: '請先選擇付款方式並確認付款（模擬）' });
+    payment = {
+      mock: true,
+      method,
+      methodLabel: REVIEW_PLAN.methods[method],
+      amount: REVIEW_PLAN.price,
+      orderNo: `SP${new Date().toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomInt(100000, 999999)}`,
+      paidAt: new Date().toISOString(),
+    };
+  }
+  const r = reports.create({ ...session.report, createdAt: new Date().toISOString() }, req.body.days, mode, payment);
+  session.shared[mode] = { mode, reportId: r.id, ownerToken: r.ownerToken, days: r.days, expiresAt: r.expiresAt, ...(mode === 'code' ? { code: r.code } : { payment }) };
   metrics.share(mode === 'platform' ? '申請平台審閱' : '建立分享碼');
+  if (payment) metrics.payment(payment.amount);
   res.json(session.shared[mode]);
 });
 
@@ -137,7 +163,6 @@ app.post('/api/reports/status', (req, res) => {
 
 // 服務者通行碼：只有持有通行碼的服務者能開啟與確認報告，避免消費者用自己的分享碼假冒服務者
 // 在環境變數 PRO_ACCESS_CODE 設定；未設定時工作台無法使用
-const crypto = require('crypto');
 function proAuthorized(req) {
   const expected = process.env.PRO_ACCESS_CODE;
   const given = String(req.get('x-pro-code') || '');
@@ -162,7 +187,7 @@ app.post('/api/pro/open', rateLimit, requirePro, (req, res) => {
   const f = reports.open(caseRef(req.body));
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者開啟報告');
-  res.json({ reportId: f.report.id, mode: f.report.mode, report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
+  res.json({ reportId: f.report.id, mode: f.report.mode, payment: f.report.payment, report: f.report.snapshot, review: f.report.review, expiresAt: new Date(f.report.expiresAt).toISOString() });
 });
 
 app.post('/api/pro/review', requirePro, (req, res) => {

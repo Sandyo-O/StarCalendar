@@ -198,7 +198,7 @@
       ? list.map((c) => `<button type="button" class="case-item${ref && ref.reportId === c.id ? ' active' : ''}" data-id="${esc(c.id)}">
           <span class="q">${esc(METHOD[c.method] || c.method)}｜${esc(c.question || '（未填寫問題）')}</span>
           <span class="st ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span>
-          <span class="m">${c.mode === 'platform' ? '平台申請' : '分享碼'}・${esc(new Date(c.createdAt).toLocaleString('zh-TW', { hour12: false }))}${c.spread ? `・${esc(c.spread)}` : ''}</span>
+          <span class="m">${c.mode === 'platform' ? '平台申請' : '分享碼'}${c.payment ? `・已付款 NT$${esc(c.payment.amount)}（模擬）` : ''}・${esc(new Date(c.createdAt).toLocaleString('zh-TW', { hour12: false }))}${c.spread ? `・${esc(c.spread)}` : ''}</span>
         </button>`).join('')
       : `<p class="qc-note">${q ? '找不到符合的案件' : '目前沒有待審閱的案件'}</p>`;
   }
@@ -215,7 +215,7 @@
       const d = await post('/api/pro/open', r);
       ref = { reportId: d.reportId };
       render(d.report, d.review);
-      $('meta').insertAdjacentHTML('beforeend', `<dt>來源</dt><dd>${d.mode === 'platform' ? '平台審閱申請' : '消費者提供分享碼'}</dd><dt>有效期限</dt><dd>${esc(new Date(d.expiresAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`);
+      $('meta').insertAdjacentHTML('beforeend', `<dt>來源</dt><dd>${d.mode === 'platform' ? '平台審閱申請' : '消費者提供分享碼'}</dd>${d.payment ? `<dt>付款</dt><dd>NT$ ${esc(d.payment.amount)}・${esc(d.payment.methodLabel)}・訂單 ${esc(d.payment.orderNo)}（模擬）</dd>` : ''}<dt>有效期限</dt><dd>${esc(new Date(d.expiresAt).toLocaleString('zh-TW', { hour12: false }))}</dd>`);
       loadCases();
       $('case').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {

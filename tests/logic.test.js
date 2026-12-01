@@ -182,3 +182,11 @@ test('平台審閱：申請後出現在命理師清單，可依編號開啟與�
   const codeOnly = reports.create({ reading: 'x' }, 7, 'code');
   assert.ok(!reports.queue().some((c) => c.id === codeOnly.id)); // 分享碼案件未開啟前不出現在清單
 });
+
+test('模擬付款資訊隨申請保存，並顯示在命理師清單', () => {
+  const reports = require('../lib/reports');
+  const pay = { mock: true, method: 'linepay', methodLabel: 'LINE Pay', amount: 299, orderNo: 'SP0000001', paidAt: new Date().toISOString() };
+  const r = reports.create({ method: 'tarot', question: '付款案件', reading: 'x' }, 7, 'platform', pay);
+  assert.deepStrictEqual(reports.queue().find((c) => c.id === r.id).payment, { amount: 299, mock: true });
+  assert.strictEqual(reports.status(r.id, r.ownerToken).payment.orderNo, 'SP0000001');
+});
