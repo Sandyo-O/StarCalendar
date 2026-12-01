@@ -1,5 +1,8 @@
 // 星曆 前端邏輯
 (() => {
+  // 帳號狀態（登入後紀錄跨裝置保存；未登入為訪客模式）
+  let account = null; // { token, user }
+  let myHistoryDirty = false;
   const views = {};
   document.querySelectorAll('.view').forEach((v) => { views[v.id] = v; });
 
@@ -25,7 +28,7 @@
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
-    if (id === 'view-select') renderMyShares();
+    if (id === 'view-select') { renderMyShares(); if (myHistoryDirty) refreshAccount(); }
     // 選完算命方式後，把風格選擇放到該頁表單的最上方
     const firstForm = views[id].querySelector('.form-block');
     const picker = document.querySelector('.style-picker');
@@ -567,6 +570,7 @@
     }
 
     sessionId = data.sessionId || null;
+    if (sessionId && account) postJSON('/api/me/history', { sessionId }).then(() => { myHistoryDirty = true; }).catch(() => {});
     lastReportMeta = { method: currentMethodForShare(), question: currentQuestionForShare(), cards: (data.chart && data.chart.cards) || null };
     // 塔羅才提供對照示範
     const isTarot = !!(data.chart && data.chart.cards && data.check);
@@ -631,7 +635,8 @@
   // 正式報告（消費者端）與 PDF 下載
   function finalReportHtml(review, cards) {
     return `<div class="final-report"><div class="final-head">經命理師確認的正式報告</div>${window.StarPathCards.stripHtml(cards)}${renderMarkdown(review.editedText)}${
-      review.note ? `<div class="final-note"><strong>命理師備註：</strong>${esc(review.note)}</div>` : ''}
+      review.note ? `<div class="final-note"><strong>命理師備註：</strong>${esc(review.note)}</div>` : ''}${
+      review.by ? `<div class="final-note">審閱命理師：${esc(review.by)}</div>` : ''}
       <div class="final-actions"><button type="button" class="advice-apply" data-act="pdf">下載 PDF</button><span class="pdf-err"></span></div></div>`;
   }
   function bindPdf(container, review, meta) {
@@ -675,6 +680,7 @@
     const list = loadMyShares().filter((x) => x.reportId !== info.reportId);
     list.unshift({ reportId: info.reportId, ownerToken: info.ownerToken, mode: info.mode, code: info.code, expiresAt: info.expiresAt, createdAt: new Date().toISOString(), ...(lastReportMeta || {}) });
     storeMyShares(list);
+    if (account) postJSON('/api/me/shares', list[0]).catch(() => {});
     renderMyShares();
   }
   async function renderMyShares() {
@@ -708,7 +714,11 @@
       }
       act.onclick = async (e) => {
         const a = e.target.closest('button')?.dataset.act;
-        if (a === 'remove') { storeMyShares(loadMyShares().filter((y) => y.reportId !== x.reportId)); renderMyShares(); }
+        if (a === 'remove') {
+          storeMyShares(loadMyShares().filter((y) => y.reportId !== x.reportId));
+          if (account) fetch(`/api/me/shares/${encodeURIComponent(x.reportId)}`, { method: 'DELETE', headers: authHeader() }).catch(() => {});
+          renderMyShares();
+        }
         if (a === 'copy') { try { await navigator.clipboard.writeText(x.code); e.target.textContent = '已複製'; } catch (_) { e.target.textContent = x.code; } }
         if (a === 'revoke') { try { await postJSON('/api/reports/revoke', { reportId: x.reportId, ownerToken: x.ownerToken }); renderMyShares(); } catch (err) { alert(err.message); } }
         if (a === 'view') {
@@ -720,6 +730,121 @@
     });
   }
   renderMyShares();
+
+  // ---------- 帳號：訪客模式或登入（登入後紀錄跨裝置保存） ----------
+  const AUTH_KEY = 'starpath-user-auth';
+  try { account = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (_) { account = null; }
+  function authHeader() { return account ? { Authorization: `Bearer ${account.token}` } : {}; }
+  function setAccount(a) {
+    account = a;
+    try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch (_) { /* 略過 */ }
+    const btn = document.getElementById('btn-account');
+    btn.textContent = a ? `${a.user.name}・登出` : '訪客模式・登入';
+    btn.classList.toggle('on', !!a);
+    document.getElementById('guest-hint').classList.toggle('hidden', !!a);
+    if (!a) { document.getElementById('my-history').classList.add('hidden'); }
+  }
+  async function refreshAccount() {
+    if (!account) return;
+    myHistoryDirty = false;
+    let me;
+    try {
+      const res = await fetch('/api/auth/me', { headers: authHeader() });
+      if (res.status === 401) { setAccount(null); return; }
+      me = await res.json();
+    } catch (_) { return; }
+    // 帳號中的審閱申請合併到這台裝置
+    const local = loadMyShares();
+    const known = new Set(local.map((x) => x.reportId));
+    const merged = [...local, ...(me.shares || []).filter((x) => !known.has(x.reportId))]
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    storeMyShares(merged);
+    local.filter((x) => !(me.shares || []).some((y) => y.reportId === x.reportId)).forEach((x) => postJSON('/api/me/shares', x).catch(() => {}));
+    renderMyShares();
+    renderHistory(me.history || []);
+  }
+  function renderHistory(list) {
+    const box = document.getElementById('my-history');
+    box.classList.toggle('hidden', !account);
+    document.getElementById('my-history-count').textContent = list.length;
+    const el = document.getElementById('my-history-list');
+    if (!list.length) { el.innerHTML = '<p class="my-shares-hint">還沒有紀錄。登入狀態下完成的占卜會自動保存在這裡。</p>'; return; }
+    el.innerHTML = list.map((h) => `<div class="history-item" data-id="${esc(h.id)}">
+        <div class="history-head"><div><strong>${esc(METHOD_NAME[h.method] || '解讀')}</strong>　${esc(h.question || '（未填寫問題）')}</div>
+          <div class="history-meta">${esc(new Date(h.at).toLocaleString('zh-TW', { hour12: false }))}${h.spread ? `・${esc(h.spread)}` : ''}</div></div>
+        ${h.cards && h.cards.length ? `<div class="history-cards">${h.cards.map((c) => `${esc(c.position ? c.position + '：' : '')}《${esc(c.name)}》${c.reversed ? '逆位' : '正位'}`).join('　')}</div>` : ''}
+        <div class="my-share-actions"><button type="button" class="advice-apply" data-act="open">查看解讀</button><button type="button" class="advice-apply danger" data-act="del">刪除</button></div>
+        <div class="history-body"></div>
+      </div>`).join('');
+  }
+  document.getElementById('my-history-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const item = btn.closest('.history-item');
+    const id = item.dataset.id;
+    if (btn.dataset.act === 'del') {
+      await fetch(`/api/me/history/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeader() }).catch(() => {});
+      refreshAccount();
+    } else {
+      const body = item.querySelector('.history-body');
+      if (body.innerHTML) { body.innerHTML = ''; btn.textContent = '查看解讀'; return; }
+      try {
+        const res = await fetch(`/api/me/history/${encodeURIComponent(id)}`, { headers: authHeader() });
+        const h = await res.json();
+        if (!res.ok) throw new Error(h.error);
+        body.innerHTML = `<div class="reading-output">${h.cards && h.cards.length && window.StarPathCards ? window.StarPathCards.stripHtml(h.cards) : ''}${renderMarkdown(h.reading)}</div>`;
+        btn.textContent = '收合';
+      } catch (err) { body.innerHTML = `<p style="color:#ff8a8a">${esc(err.message || '讀取失敗')}</p>`; }
+    }
+  });
+  // 登入視窗
+  let authTab = 'login';
+  const authModal = document.getElementById('auth-modal');
+  function openAuth() {
+    document.getElementById('auth-err').textContent = '';
+    authModal.classList.remove('hidden');
+    document.getElementById('auth-email').focus();
+  }
+  function setTab(t) {
+    authTab = t;
+    document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+    document.getElementById('auth-name-row').classList.toggle('hidden', t !== 'register');
+    document.getElementById('auth-pw-hint').classList.toggle('hidden', t !== 'register');
+    document.getElementById('auth-pw').autocomplete = t === 'register' ? 'new-password' : 'current-password';
+    document.getElementById('auth-title').textContent = t === 'register' ? '註冊星曆帳號' : '登入星曆';
+    document.getElementById('auth-submit').textContent = t === 'register' ? '註冊' : '登入';
+  }
+  document.querySelectorAll('.auth-tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  document.getElementById('auth-guest').addEventListener('click', () => authModal.classList.add('hidden'));
+  authModal.addEventListener('click', (e) => { if (e.target === authModal) authModal.classList.add('hidden'); });
+  document.getElementById('auth-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('auth-submit').click(); });
+  document.getElementById('auth-submit').addEventListener('click', async () => {
+    const err = document.getElementById('auth-err');
+    err.textContent = '';
+    const body = { role: 'user', email: document.getElementById('auth-email').value, password: document.getElementById('auth-pw').value };
+    if (authTab === 'register') body.name = document.getElementById('auth-name').value;
+    try {
+      const res = await fetch(`/api/auth/${authTab === 'register' ? 'register' : 'login'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '登入失敗');
+      setAccount({ token: data.token, user: data.user });
+      authModal.classList.add('hidden');
+      document.getElementById('auth-pw').value = '';
+      // 這次已完成的解讀也存進帳號
+      if (sessionId) postJSON('/api/me/history', { sessionId }).catch(() => {}).finally(refreshAccount);
+      else refreshAccount();
+    } catch (e) { err.textContent = e.message; }
+  });
+  document.getElementById('btn-account').addEventListener('click', () => {
+    if (!account) { setTab('login'); openAuth(); return; }
+    fetch('/api/auth/logout', { method: 'POST', headers: authHeader() }).catch(() => {});
+    setAccount(null);
+    storeMyShares([]); // 審閱申請已存在帳號，登出後不留在這台裝置
+    renderMyShares();
+  });
+  document.getElementById('btn-guest-login').addEventListener('click', () => { setTab('login'); openAuth(); });
+  setAccount(account);
+  refreshAccount();
 
   // ---------- 雙端流程：申請命理師審閱／分享碼 ----------
   let trackers = [];
@@ -1014,7 +1139,7 @@
     const body = url === '/api/reading' ? { ...payload, style: currentStyle } : payload;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify(body),
     });
     const data = await res.json();

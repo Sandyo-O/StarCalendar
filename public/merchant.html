@@ -57,24 +57,28 @@
 <body>
 <main>
   <h1>星曆店家後台<span class="demo">展示版</span></h1>
-  <p class="lead">飲料店、餐廳、咖啡廳都能使用：建立店家、上架品項與價格，取得店家專屬網址。客人從這個網址占卜後，系統會從你的菜單推薦「今日幸運品項」，品名與價格都經程式核對，不會推薦菜單上沒有的東西。</p>
+  <p class="lead">飲料店、餐廳、咖啡廳都能使用：註冊店家帳號、上傳菜單照片或自行上架品項，取得店家專屬網址。客人從這個網址占卜後，系統會從你的菜單推薦「今日幸運品項」，品名與價格都經程式核對，不會推薦菜單上沒有的東西。</p>
 
   <section id="auth" class="grid">
     <div class="panel">
-      <h2>建立新店家</h2>
+      <h2>註冊店家帳號</h2>
       <label for="new-name">店名</label>
       <input id="new-name" maxlength="30" placeholder="例如：花蓮小日子咖啡">
       <label for="new-type">類型</label>
       <select id="new-type"><option>飲料店</option><option>餐廳</option><option>咖啡廳</option><option>甜點店</option><option>其他</option></select>
-      <div class="row"><button id="btn-create">建立店家</button></div>
+      <label for="new-email">Email</label>
+      <input id="new-email" type="email" autocomplete="email">
+      <label for="new-pw">密碼（至少 8 個字元）</label>
+      <input id="new-pw" type="password" autocomplete="new-password">
+      <div class="row"><button id="btn-create">註冊並建立店家</button></div>
       <div class="err" id="create-err"></div>
     </div>
     <div class="panel">
-      <h2>登入既有店家</h2>
-      <label for="login-id">店家編號</label>
-      <input id="login-id" autocomplete="username">
-      <label for="login-key">管理金鑰</label>
-      <input id="login-key" type="password" autocomplete="current-password">
+      <h2>店家登入</h2>
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username">
+      <label for="login-pw">密碼</label>
+      <input id="login-pw" type="password" autocomplete="current-password">
       <div class="row"><button id="btn-login" class="ghost">登入</button></div>
       <div class="err" id="login-err"></div>
     </div>
@@ -156,7 +160,7 @@
   $('add-element').innerHTML = opts('星');
 
   async function api(method, url, body) {
-    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(cred ? { 'X-Merchant-Key': cred.key } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(cred ? { Authorization: `Bearer ${cred.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || '操作失敗');
     return data;
@@ -179,32 +183,43 @@
       </tr>`).join('') : '<tr><td colspan="6" class="empty">還沒有品項，請在下方新增，或帶入範例菜單。</td></tr>';
   }
 
-  async function enter(id, key, fresh) {
-    cred = { id, key };
-    const data = await api('POST', `/api/merchants/${encodeURIComponent(id)}/login`);
+  async function enter(token, user, fresh) {
+    if (!user.merchantId) throw new Error('這個帳號沒有綁定店家');
+    cred = { token, user };
+    const data = await api('POST', `/api/merchants/${encodeURIComponent(user.merchantId)}/login`);
     shop = data;
-    try { sessionStorage.setItem('starpath-merchant', JSON.stringify(cred)); } catch {}
+    try { localStorage.setItem('starpath-merchant-auth', JSON.stringify(cred)); } catch {}
     $('auth').classList.add('hidden');
     $('shop').classList.remove('hidden');
     $('key-box').classList.toggle('hidden', !fresh);
-    if (fresh) $('key-box').innerHTML = `店家建立完成。請記下登入資料，<b>管理金鑰只會顯示這一次</b>：<br>店家編號 <code>${esc(id)}</code>　管理金鑰 <code>${esc(key)}</code>`;
+    if (fresh) $('key-box').innerHTML = `店家帳號建立完成，之後用 <b>${esc(user.email)}</b> 和密碼就能在任何裝置登入。先上傳菜單照片，或在下方新增品項。`;
     render();
+  }
+  async function auth(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '操作失敗');
+    return data;
   }
 
   $('btn-create').addEventListener('click', async () => {
     $('create-err').textContent = '';
     try {
-      const r = await api('POST', '/api/merchants', { name: $('new-name').value, type: $('new-type').value });
-      await enter(r.id, r.key, true);
+      const r = await auth('/api/auth/register', { role: 'merchant', shopName: $('new-name').value, shopType: $('new-type').value, name: $('new-name').value, email: $('new-email').value, password: $('new-pw').value });
+      await enter(r.token, r.user, true);
     } catch (e) { $('create-err').textContent = e.message; }
   });
   $('btn-login').addEventListener('click', async () => {
     $('login-err').textContent = '';
-    try { await enter($('login-id').value.trim(), $('login-key').value.trim(), false); } catch (e) { cred = null; $('login-err').textContent = e.message; }
+    try {
+      const r = await auth('/api/auth/login', { role: 'merchant', email: $('login-email').value, password: $('login-pw').value });
+      await enter(r.token, r.user, false);
+    } catch (e) { cred = null; $('login-err').textContent = e.message; }
   });
   $('btn-logout').addEventListener('click', () => {
+    if (cred) fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${cred.token}` } }).catch(() => {});
     cred = null; shop = null;
-    try { sessionStorage.removeItem('starpath-merchant'); } catch {}
+    try { localStorage.removeItem('starpath-merchant-auth'); } catch {}
     $('shop').classList.add('hidden'); $('auth').classList.remove('hidden');
   });
   $('btn-copy').addEventListener('click', async () => {
@@ -224,7 +239,7 @@
     const fd = new FormData(); fd.append('photo', f);
     $('btn-upload').disabled = true; $('btn-upload').textContent = '辨識中…';
     try {
-      const res = await fetch(`/api/merchants/${encodeURIComponent(shop.id)}/menu-photo`, { method: 'POST', headers: { 'X-Merchant-Key': cred.key }, body: fd });
+      const res = await fetch(`/api/merchants/${encodeURIComponent(shop.id)}/menu-photo`, { method: 'POST', headers: { Authorization: `Bearer ${cred.token}` }, body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || '辨識失敗');
       if (!data.items.length) throw new Error('照片中沒有辨識到菜單品項，請換一張較清楚的照片');
@@ -316,8 +331,8 @@
   });
 
   try {
-    const saved = JSON.parse(sessionStorage.getItem('starpath-merchant') || 'null');
-    if (saved) enter(saved.id, saved.key, false).catch(() => { cred = null; });
+    const saved = JSON.parse(localStorage.getItem('starpath-merchant-auth') || 'null');
+    if (saved) enter(saved.token, saved.user, false).catch(() => { cred = null; try { localStorage.removeItem('starpath-merchant-auth'); } catch {} });
   } catch {}
 })();
 </script>

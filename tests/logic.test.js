@@ -227,3 +227,20 @@ test('菜單照片辨識：整理 AI 輸出格式，價格不明填 null、屬�
   assert.equal(items[1].element, '星');
   assert.equal(parse('not json'), null);
 });
+
+test('帳號：三種角色分開、密碼雜湊、錯誤密碼與重複註冊被拒', () => {
+  const accounts = require('../lib/accounts');
+  const r = accounts.register({ role: 'user', email: 'A@Example.com', password: 'password123', name: '小明' });
+  assert.ok(r.token);
+  assert.notEqual(r.user.passHash, 'password123');
+  assert.match(accounts.register({ role: 'user', email: 'a@example.com', password: 'password123' }).error, /已經註冊/);
+  assert.ok(accounts.register({ role: 'pro', email: 'a@example.com', password: 'password123' }).token, '不同角色可用同一 Email');
+  assert.match(accounts.register({ role: 'user', email: 'b@example.com', password: 'short' }).error, /8/);
+  assert.match(accounts.login({ role: 'user', email: 'a@example.com', password: 'wrongpass1' }).error, /錯誤/);
+  const ok = accounts.login({ role: 'user', email: 'a@example.com', password: 'password123' });
+  const req = { get: (h) => (h === 'authorization' ? `Bearer ${ok.token}` : undefined) };
+  assert.equal(accounts.fromRequest(req).email, 'a@example.com');
+  assert.equal(accounts.fromRequest(req, 'pro'), null, '消費者權杖不能當命理師');
+  accounts.logout(ok.token);
+  assert.equal(accounts.fromRequest(req), null);
+});

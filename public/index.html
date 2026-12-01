@@ -10,6 +10,7 @@
 </head>
 <body>
   <header class="site-header">
+    <div class="account-bar"><button type="button" id="btn-account" class="account-btn">訪客模式・登入</button></div>
     <h1 class="site-title">星曆</h1>
     <p class="site-subtitle">每一句解讀都有依據的 AI 塔羅 — 程式核對、命理師把關</p>
   </header>
@@ -18,9 +19,18 @@
 
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
+      <div id="guest-hint" class="guest-hint">
+        <span>目前為<strong>訪客模式</strong>：不用註冊就能占卜，紀錄只存在這台裝置。登入後，占卜紀錄與審閱申請可在任何裝置查看。</span>
+        <button type="button" class="advice-apply" id="btn-guest-login">登入／註冊</button>
+      </div>
+      <details id="my-history" class="my-shares hidden">
+        <summary>📜 我的占卜紀錄（<span id="my-history-count">0</span>）</summary>
+        <p class="my-shares-hint">登入帳號後的解讀會自動保存，在任何裝置登入都看得到。</p>
+        <div id="my-history-list"></div>
+      </details>
       <details id="my-shares" class="my-shares hidden">
         <summary>📂 我的審閱申請與分享（<span id="my-shares-count">0</span>）</summary>
-        <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。紀錄只存在這台裝置的瀏覽器。</p>
+        <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。未登入時紀錄只存在這台裝置；登入後會同步到帳號。</p>
         <div id="my-shares-list"></div>
       </details>
       <div class="method-hero">
@@ -375,6 +385,22 @@
   <script src="vendor/html2pdf.bundle.min.js" defer></script>
   <script src="report-pdf.js" defer></script>
   <!-- 命理師審閱方案確認與模擬付款（展示用，不串接金流） -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-box">
+      <h3 id="auth-title">登入星曆</h3>
+      <div class="auth-tabs"><button type="button" class="auth-tab active" data-tab="login">登入</button><button type="button" class="auth-tab" data-tab="register">註冊</button></div>
+      <div id="auth-name-row" class="hidden"><label class="auth-label" for="auth-name">暱稱</label><input id="auth-name" maxlength="30" class="auth-input"></div>
+      <label class="auth-label" for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="username" class="auth-input">
+      <label class="auth-label" for="auth-pw">密碼<span id="auth-pw-hint" class="hidden">（至少 8 個字元）</span></label><input id="auth-pw" type="password" autocomplete="current-password" class="auth-input">
+      <div id="auth-err" class="pay-err"></div>
+      <div class="pay-actions">
+        <button type="button" id="auth-guest" class="advice-apply">以訪客身分繼續</button>
+        <button type="button" id="auth-submit" class="btn-primary">登入</button>
+      </div>
+      <p class="auth-note">登入後會保存你的解讀內容與審閱申請，方便日後查看；不會公開，也不會提供給第三方。</p>
+    </div>
+  </div>
+
   <div id="pay-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pay-title">
     <div class="modal-box">
       <div class="pay-demo">展示版：不會實際扣款，也不會收集任何付款資料</div>

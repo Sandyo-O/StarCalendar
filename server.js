@@ -16,6 +16,7 @@ const sessions = require('./lib/sessions');
 const { recommendDrink, BRAND } = require('./lib/brand');
 const reports = require('./lib/reports');
 const merchants = require('./lib/merchants');
+const accounts = require('./lib/accounts');
 const { readMenuPhoto } = require('./lib/menu-photo');
 
 const app = express();
@@ -172,6 +173,14 @@ app.post('/api/reports/status', (req, res) => {
 
 // 服務者通行碼：只有持有通行碼的服務者能開啟與確認報告，避免消費者用自己的分享碼假冒服務者
 // 在環境變數 PRO_ACCESS_CODE 設定；未設定時工作台無法使用
+function codeMatches(given) {
+  const expected = process.env.PRO_ACCESS_CODE;
+  given = String(given || '');
+  if (!expected || !given) return false;
+  const a = crypto.createHash('sha256').update(expected).digest();
+  const b = crypto.createHash('sha256').update(given).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 function proAuthorized(req) {
   const expected = process.env.PRO_ACCESS_CODE;
   const given = String(req.get('x-pro-code') || '');
@@ -181,12 +190,15 @@ function proAuthorized(req) {
   return crypto.timingSafeEqual(a, b);
 }
 function requirePro(req, res, next) {
+  // 命理師帳號登入（Bearer 權杖）；或沿用共用通行碼（X-Pro-Code）
+  const u = accounts.fromRequest(req, 'pro');
+  if (u) { req.pro = u; return next(); }
   if (!process.env.PRO_ACCESS_CODE) return res.status(503).json({ error: '伺服器尚未設定服務者通行碼（PRO_ACCESS_CODE）' });
   if (!proAuthorized(req)) return res.status(401).json({ error: '服務者通行碼錯誤' });
   next();
 }
 
-app.post('/api/pro/login', rateLimit, requirePro, (req, res) => res.json({ ok: true }));
+app.post('/api/pro/login', rateLimit, requirePro, (req, res) => res.json({ ok: true, name: req.pro ? req.pro.name : null }));
 
 app.post('/api/pro/queue', requirePro, (req, res) => res.json({ cases: reports.queue() }));
 
@@ -203,17 +215,89 @@ app.post('/api/pro/review', requirePro, (req, res) => {
   const editedText = String(req.body.editedText || '').slice(0, 20000);
   const note = String(req.body.note || '').slice(0, 2000);
   if (!editedText.trim()) return res.status(400).json({ error: '正式報告內容不可空白' });
-  const f = reports.review(caseRef(req.body), { editedText, note });
+  const f = reports.review(caseRef(req.body), { editedText, note, by: req.pro ? req.pro.name : null });
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者確認正式報告');
   res.json({ review: f.report.review });
 });
 
 // ---------------------------------------------------------------------------
+// 帳號：消費者可用訪客模式或登入；店家、命理師以帳號登入
+// ---------------------------------------------------------------------------
+app.post('/api/auth/register', rateLimit, (req, res) => {
+  const { role } = req.body || {};
+  if (role === 'pro' && !codeMatches(req.body.inviteCode)) return res.status(403).json({ error: '命理師註冊需要平台提供的邀請碼' });
+  if (role === 'merchant' && !String(req.body.shopName || '').trim()) return res.status(400).json({ error: '請輸入店名' });
+  const r = accounts.register(req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  if (role === 'merchant') {
+    const shop = merchants.create({ name: req.body.shopName, type: req.body.shopType });
+    if (shop.error) return res.status(400).json({ error: shop.error });
+    accounts.setMerchant(r.user, shop.id);
+    metrics.merchant('建立店家');
+  }
+  res.json({ token: r.token, user: accounts.publicUser(r.user) });
+});
+app.post('/api/auth/login', rateLimit, (req, res) => {
+  const r = accounts.login(req.body || {});
+  if (r.error) return res.status(401).json({ error: r.error });
+  res.json({ token: r.token, user: accounts.publicUser(r.user) });
+});
+app.post('/api/auth/logout', (req, res) => {
+  const m = /^Bearer\s+(.+)$/.exec(req.get('authorization') || '');
+  if (m) accounts.logout(m[1]);
+  res.json({ ok: true });
+});
+function requireUser(req, res, next) {
+  const u = accounts.fromRequest(req, 'user');
+  if (!u) return res.status(401).json({ error: '請先登入' });
+  req.user = u;
+  next();
+}
+app.get('/api/auth/me', (req, res) => {
+  const u = accounts.fromRequest(req);
+  if (!u) return res.status(401).json({ error: '登入已過期，請重新登入' });
+  const out = { user: accounts.publicUser(u) };
+  if (u.role === 'user') {
+    out.history = (u.history || []).map(({ reading, ...h }) => h);
+    out.shares = u.shares || [];
+  }
+  res.json(out);
+});
+// 登入的消費者：把這次解讀存進帳號（跨裝置可查看）
+app.post('/api/me/history', requireUser, (req, res) => {
+  const session = sessions.chats.get(req.body.sessionId);
+  if (!session || !session.report) return res.status(400).json({ error: '這次的解讀已經過期' });
+  const r = session.report;
+  const entry = {
+    id: crypto.randomUUID(), sessionId: req.body.sessionId, at: new Date().toISOString(), method: r.method, question: r.question || '', spread: r.spread || '',
+    cards: (r.cards || []).map((c) => ({ ...c })), reading: String(r.reading || '').slice(0, 20000),
+  };
+  accounts.addHistory(req.user, entry);
+  res.json({ id: entry.id });
+});
+app.get('/api/me/history/:id', requireUser, (req, res) => {
+  const h = (req.user.history || []).find((x) => x.id === req.params.id);
+  if (!h) return res.status(404).json({ error: '找不到這筆紀錄' });
+  res.json(h);
+});
+app.delete('/api/me/history/:id', requireUser, (req, res) => { accounts.removeHistory(req.user, req.params.id); res.json({ ok: true }); });
+app.post('/api/me/shares', requireUser, (req, res) => {
+  const s = req.body || {};
+  if (!s.reportId || !s.ownerToken) return res.status(400).json({ error: '資料不完整' });
+  const pick = ({ reportId, ownerToken, mode, code, expiresAt, createdAt, method, question, cards }) => ({ reportId, ownerToken, mode, code, expiresAt, createdAt, method, question, cards });
+  accounts.addShare(req.user, pick(s));
+  res.json({ ok: true });
+});
+app.delete('/api/me/shares/:reportId', requireUser, (req, res) => { accounts.removeShare(req.user, req.params.reportId); res.json({ ok: true }); });
+
+// ---------------------------------------------------------------------------
 // 店家方案：建立店家、管理品項（需店家管理金鑰），公開資訊供專屬網址使用
 // ---------------------------------------------------------------------------
 function requireMerchant(req, res, next) {
-  const m = merchants.auth(req.params.id, req.get('x-merchant-key'));
+  // 店家帳號登入（Bearer 權杖，只能管理自己的店）；或沿用店家管理金鑰
+  const u = accounts.fromRequest(req, 'merchant');
+  const m = u && u.merchantId === req.params.id ? merchants.get(req.params.id) : merchants.auth(req.params.id, req.get('x-merchant-key'));
   if (!m) return res.status(401).json({ error: '店家編號或管理金鑰錯誤' });
   req.merchant = m;
   next();
@@ -548,7 +632,7 @@ const db = require('./lib/db');
 (async () => {
   if (db.enabled()) {
     try {
-      const [m, r] = await Promise.all([merchants.load(), reports.load()]);
+      const [m, r] = await Promise.all([merchants.load(), reports.load(), accounts.load()]);
       dbStatus.mode = 'database'; dbStatus.loaded = { merchants: m, reports: r };
       console.log(`資料庫已連線：載回 ${m} 家店家、${r} 份報告`);
     } catch (e) { dbStatus.mode = 'error'; console.error('資料庫連線失敗，改用記憶體模式：', e.message); }

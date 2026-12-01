@@ -24,6 +24,9 @@
   button:disabled { opacity: .5; cursor: default; }
   .err { color: var(--bad); margin-top: 8px; }
   .hidden { display: none !important; }
+  .fl { display: block; font-size: .85rem; color: var(--dim); margin: 8px 0 4px; }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; color: var(--dim); font-size: .9rem; }
+  .who button { padding: 4px 14px; font-size: .85rem; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
   .meta { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; font-size: .92rem; }
@@ -75,19 +78,37 @@
 <body>
 <main>
   <h1>命理師工作台<span class="demo">展示模式</span></h1>
-  <p class="lead">接收消費者的審閱申請，檢視 AI 解讀與核對紀錄，修改後產出正式報告。展示版以共用的命理師通行碼驗證身分，尚未實作個人帳號；AI 原始報告與服務者修改版本分開保存。</p>
+  <p class="lead">接收消費者的審閱申請，檢視 AI 解讀與核對紀錄，修改後產出正式報告。每位命理師以個人帳號登入，正式報告會標示審閱者；AI 原始報告與命理師修改版本分開保存。</p>
 
-  <section class="panel" id="login-panel">
-    <h2>命理師登入</h2>
-    <p class="qc-note" style="margin:0 0 10px">請輸入平台核發的命理師通行碼。消費者無法使用此頁面修改報告。</p>
-    <div class="open-row">
-      <input id="pro-code" type="password" placeholder="命理師通行碼" autocomplete="current-password" aria-label="服務者通行碼" style="text-transform:none;letter-spacing:normal">
-      <button id="btn-login">登入</button>
+  <section id="login-panel" class="grid">
+    <div class="panel">
+      <h2>命理師登入</h2>
+      <p class="qc-note" style="margin:0 0 10px">消費者無法使用此頁面修改報告。</p>
+      <label class="fl" for="pro-email">Email</label>
+      <input id="pro-email" type="email" autocomplete="username" style="text-transform:none;letter-spacing:normal">
+      <label class="fl" for="pro-pw">密碼</label>
+      <input id="pro-pw" type="password" autocomplete="current-password" style="text-transform:none;letter-spacing:normal">
+      <div class="open-row" style="margin-top:12px"><button id="btn-login">登入</button></div>
+      <div id="login-err" class="err"></div>
     </div>
-    <div id="login-err" class="err"></div>
+    <div class="panel">
+      <h2>註冊命理師帳號</h2>
+      <p class="qc-note" style="margin:0 0 10px">需要平台核發的邀請碼，避免一般使用者自行註冊成命理師。</p>
+      <label class="fl" for="reg-name">顯示名稱（會標示在正式報告上）</label>
+      <input id="reg-name" maxlength="30" style="text-transform:none;letter-spacing:normal">
+      <label class="fl" for="reg-email">Email</label>
+      <input id="reg-email" type="email" autocomplete="email" style="text-transform:none;letter-spacing:normal">
+      <label class="fl" for="reg-pw">密碼（至少 8 個字元）</label>
+      <input id="reg-pw" type="password" autocomplete="new-password" style="text-transform:none;letter-spacing:normal">
+      <label class="fl" for="reg-invite">平台邀請碼</label>
+      <input id="reg-invite" type="password" style="text-transform:none;letter-spacing:normal">
+      <div class="open-row" style="margin-top:12px"><button id="btn-register" class="ghost">註冊</button></div>
+      <div id="reg-err" class="err"></div>
+    </div>
   </section>
 
   <div id="workbench" class="hidden">
+  <div class="who"><span id="who-name"></span><button class="ghost" id="btn-logout">登出</button></div>
   <section class="panel" id="cases-panel">
     <h2>待審閱案件</h2>
     <p class="qc-note" style="margin:0 0 10px">消費者在平台申請審閱的案件會出現在這裡，每 10 秒自動更新；消費者取消申請或案件過期後會自動移除。</p>
@@ -172,10 +193,10 @@
     if (list) html += '</ul>';
     return html;
   }
-  let proCode = '';
-  try { proCode = sessionStorage.getItem('starpath-pro-code') || ''; } catch (_) { /* 略過 */ }
+  let auth = null; // { token, user }
+  try { auth = JSON.parse(localStorage.getItem('starpath-pro-auth') || 'null'); } catch (_) { auth = null; }
   async function post(url, body) {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pro-Code': proCode }, body: JSON.stringify(body) });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth.token}` } : {}) }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || '發生錯誤');
     return data;
@@ -229,23 +250,44 @@
   async function tryLogin(silent) {
     try {
       await post('/api/pro/login', {});
-      try { sessionStorage.setItem('starpath-pro-code', proCode); } catch (_) { /* 略過 */ }
+      try { localStorage.setItem('starpath-pro-auth', JSON.stringify(auth)); } catch (_) { /* 略過 */ }
+      $('who-name').textContent = `已登入：${auth.user.name}（${auth.user.email}）`;
       $('login-panel').classList.add('hidden');
       $('workbench').classList.remove('hidden');
       loadCases();
     } catch (e) {
-      try { sessionStorage.removeItem('starpath-pro-code'); } catch (_) { /* 略過 */ }
+      auth = null;
+      try { localStorage.removeItem('starpath-pro-auth'); } catch (_) { /* 略過 */ }
       if (!silent) $('login-err').textContent = e.message;
     }
   }
-  $('btn-login').addEventListener('click', () => { $('login-err').textContent = ''; proCode = $('pro-code').value; tryLogin(false); });
-  $('pro-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-login').click(); });
-  if (proCode) tryLogin(true);
+  async function authCall(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '發生錯誤');
+    return data;
+  }
+  $('btn-login').addEventListener('click', async () => {
+    $('login-err').textContent = '';
+    try { auth = await authCall('/api/auth/login', { role: 'pro', email: $('pro-email').value, password: $('pro-pw').value }); tryLogin(false); } catch (e) { $('login-err').textContent = e.message; }
+  });
+  $('pro-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-login').click(); });
+  $('btn-register').addEventListener('click', async () => {
+    $('reg-err').textContent = '';
+    try { auth = await authCall('/api/auth/register', { role: 'pro', name: $('reg-name').value, email: $('reg-email').value, password: $('reg-pw').value, inviteCode: $('reg-invite').value }); tryLogin(false); } catch (e) { $('reg-err').textContent = e.message; }
+  });
+  $('btn-logout').addEventListener('click', () => {
+    if (auth) fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${auth.token}` } }).catch(() => {});
+    auth = null;
+    try { localStorage.removeItem('starpath-pro-auth'); } catch (_) { /* 略過 */ }
+    location.reload();
+  });
+  if (auth) tryLogin(true);
 
   function showFinal(review) {
     lastReview = review;
     $('final-panel').classList.remove('hidden');
-    $('final-meta').textContent = `確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
+    $('final-meta').textContent = `${review.by ? `審閱命理師：${review.by}・` : ''}確認時間：${new Date(review.confirmedAt).toLocaleString('zh-TW', { hour12: false })}`;
     $('final-body').innerHTML = (current && current.cards ? window.StarPathCards.stripHtml(current.cards) : '') + md(review.editedText);
     $('final-note').innerHTML = review.note ? `<p><strong>命理師備註：</strong>${esc(review.note)}</p>` : '';
   }
@@ -322,6 +364,7 @@
           ['占卜方式', `${METHOD[current.method] || current.method}${current.spread ? `・${current.spread}` : ''}`],
           ['提問', current.question || '（未填寫，綜合運勢）'],
           ...(cards ? [['抽牌結果', cards]] : []),
+          ...(lastReview.by ? [['審閱命理師', lastReview.by]] : []),
           ['確認時間', new Date(lastReview.confirmedAt).toLocaleString('zh-TW', { hour12: false })],
         ],
         cards: current.cards || null,
