@@ -257,11 +257,13 @@ app.delete('/api/merchants/:id/products/:pid', requireMerchant, (req, res) => {
 // ---------------------------------------------------------------------------
 // /api/admin/stats — 業者後台統計（設定 ADMIN_TOKEN 後需以 ?token= 存取）
 // ---------------------------------------------------------------------------
+// 資料保存狀態：memory（未設定）、database（已連線）、error（設定了但連不上）
+const dbStatus = { mode: 'memory', loaded: null };
 app.get('/api/admin/stats', (req, res) => {
   if (process.env.ADMIN_TOKEN && req.query.token !== process.env.ADMIN_TOKEN) {
     return res.status(401).json({ error: '需要管理權杖' });
   }
-  res.json(metrics.snapshot());
+  res.json({ ...metrics.snapshot(), storage: dbStatus });
 });
 
 // ---------------------------------------------------------------------------
@@ -547,8 +549,9 @@ const db = require('./lib/db');
   if (db.enabled()) {
     try {
       const [m, r] = await Promise.all([merchants.load(), reports.load()]);
+      dbStatus.mode = 'database'; dbStatus.loaded = { merchants: m, reports: r };
       console.log(`資料庫已連線：載回 ${m} 家店家、${r} 份報告`);
-    } catch (e) { console.error('資料庫連線失敗，改用記憶體模式：', e.message); }
+    } catch (e) { dbStatus.mode = 'error'; console.error('資料庫連線失敗，改用記憶體模式：', e.message); }
   } else {
     console.log('未設定 DATABASE_URL：店家與報告只存在記憶體，重啟後清除');
   }
