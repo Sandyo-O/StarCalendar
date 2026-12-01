@@ -836,3 +836,6 @@ body.collab #btn-drink { width: 100%; background: var(--shop); color: var(--on-s
 body.collab #btn-drink:disabled { opacity: .55; }
 body.collab .drink-card { background: var(--bg); }
 @media (max-width: 560px) { .cs-text small { display: none; } }
+
+body.collab .method-hero { display: none; }
+body.collab .more-title { margin-top: 2rem; }
