@@ -263,7 +263,7 @@ app.get('/api/admin/stats', (req, res) => {
   if (process.env.ADMIN_TOKEN && req.query.token !== process.env.ADMIN_TOKEN) {
     return res.status(401).json({ error: '需要管理權杖' });
   }
-  res.json({ ...metrics.snapshot(), storage: dbStatus });
+  res.json({ ...metrics.snapshot(), merchants: merchants.count(), storage: dbStatus });
 });
 
 // ---------------------------------------------------------------------------
