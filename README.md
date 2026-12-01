@@ -13,7 +13,10 @@
 | 項目 | 說明 |
 | --- | --- |
 | 🃏 塔羅占卜 | 78 張完整牌組（大阿爾克那 22 張＋小阿爾克那 56 張），支援正逆位；提供單張牌（今日指引）、三張牌（過去・現在・未來）、凱爾特十字（完整深度解讀）三種牌陣 |
+| 🀄 八字命理 | 依國曆生日與時辰排出四柱、五行、十神與大運 |
+| 🌌 紫微斗數 | 使用 [iztro](https://github.com/SylarLong/iztro) 排出完整命盤 |
 | ♈ 西洋星座 | 依出生日期解讀星座性格與運勢 |
+| 💞 合盤分析 | 以八字與紫微比對兩人的契合度 |
 | ✍️ 姓名學 | 依姓名進行解讀 |
 | 🖐️ 面相／手相 | 上傳照片（或文字描述）進行趣味解讀 |
 | 💬 延伸對話 | 解讀完成後可以繼續和占卜師聊天追問 |
@@ -70,7 +73,7 @@ npm run eval -- 30 celtic   # 改用凱爾特十字（10 張牌）
 
 - **後端**：Node.js + [Express 5](https://expressjs.com/)
 - **AI**：[Google Gemini](https://ai.google.dev/)（`@google/genai`，模型 `gemini-flash-lite-latest`）
-- **模型與工具**：AI 推論只使用 Google Gemini API；比賽版已移除八字、紫微斗數、合盤及其曆法函式庫，未使用來源自中國或中資的模型、API 或 MCP 介接工具
+- **命理計算**：[iztro](https://github.com/SylarLong/iztro)（紫微斗數）、[lunar-javascript](https://github.com/6tail/lunar-javascript)（農曆、八字）
 - **檔案上傳**：multer（照片存在記憶體，上限 8 MB）
 - **前端**：原生 HTML / CSS / JavaScript，無框架
 - **部署**：[Render](https://render.com/)
@@ -87,6 +90,9 @@ npm run eval -- 30 celtic   # 改用凱爾特十字（10 張牌）
 │   ├── chat.js         # 延伸追問（鎖定牌面）
 │   ├── safety.js       # 安全回應
 │   ├── sessions.js     # 抽牌與對話暫存
+│   ├── bazi.js         # 八字排盤
+│   ├── ziwei.js        # 紫微斗數排盤
+│   └── calendar.js     # 曆法工具、時辰換算、真太陽時校正
 └── public/
     ├── index.html      # 網站頁面
     ├── app.js          # 前端互動邏輯

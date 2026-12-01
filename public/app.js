@@ -315,7 +315,7 @@
     if (method === 'bazi') return buildBaziChartHtml(chart);
     if (method === 'ziwei') return buildZiweiChartHtml(chart);
     if (method === 'astro') {
-      return `<strong>太陽星座：${esc(chart.xingzuo)}</strong>`;
+      return `<strong>太陽星座：${esc(chart.xingzuo)}　生肖：${esc(chart.shengxiao)}</strong>`;
     }
     return '';
   }
