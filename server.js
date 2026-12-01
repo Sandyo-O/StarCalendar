@@ -16,6 +16,7 @@ const sessions = require('./lib/sessions');
 const { recommendDrink, BRAND } = require('./lib/brand');
 const reports = require('./lib/reports');
 const merchants = require('./lib/merchants');
+const { readMenuPhoto } = require('./lib/menu-photo');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -229,6 +230,15 @@ app.get('/api/merchants/:id/public', (req, res) => {
   res.json(merchants.publicInfo(m));
 });
 app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), products: req.merchant.products, types: merchants.TYPES }));
+// 上傳菜單照片：AI 辨識品項與價格並建議屬性，只回傳給店家確認，不直接上架
+app.post('/api/merchants/:id/menu-photo', rateLimit, requireMerchant, upload.single('photo'), async (req, res) => {
+  try {
+    if (!req.file || !/^image\/(jpeg|png|webp|heic|heif)$/.test(req.file.mimetype)) return res.status(400).json({ error: '請上傳 JPG、PNG 或 WebP 格式的菜單照片' });
+    const items = await readMenuPhoto(askGemini, { buffer: req.file.buffer, mimetype: req.file.mimetype, type: req.merchant.type });
+    metrics.merchant('菜單照片辨識');
+    res.json({ items });
+  } catch (err) { console.error(err); res.status(500).json({ error: err.message.includes('菜單') ? err.message : '菜單辨識暫時無法使用，請稍後再試' }); }
+});
 app.post('/api/merchants/:id/products', requireMerchant, (req, res) => {
   const r = merchants.addProduct(req.merchant, req.body || {});
   if (r.error) return res.status(400).json({ error: r.error });

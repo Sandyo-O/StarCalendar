@@ -212,3 +212,18 @@ test('店家菜單：AI 推薦不在該店菜單上的品項會被退回，規�
   assert.equal(good.ok, true);
   assert.equal(ruleBased(cards, catalog).product_id, 'P001');
 });
+
+test('菜單照片辨識：整理 AI 輸出格式，價格不明填 null、屬性不合法改為星、去除重複', () => {
+  const { parse } = require('../lib/menu-photo');
+  const items = parse(JSON.stringify({ items: [
+    { name: '珍珠奶茶（大）', price: '$60', element: '水', mood: '香濃、療癒' },
+    { name: '珍珠奶茶（大）', price: 60, element: '水' },
+    { name: '季節限定', price: null, element: '金', mood: '' },
+    { name: '', price: 10 },
+  ] }));
+  assert.equal(items.length, 2);
+  assert.deepEqual(items[0], { name: '珍珠奶茶（大）', price: 60, element: '水', mood: '香濃、療癒' });
+  assert.equal(items[1].price, null);
+  assert.equal(items[1].element, '星');
+  assert.equal(parse('not json'), null);
+});

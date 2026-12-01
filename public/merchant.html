@@ -44,6 +44,14 @@
   td.act { white-space: nowrap; }
   .tip { color: var(--dim); font-size: .85rem; margin: 6px 0 0; }
   .empty { color: var(--dim); text-align: center; padding: 18px; }
+  .upload { border: 1px dashed rgba(201,172,124,.45); border-radius: 10px; padding: 16px; text-align: center; background: rgba(201,172,124,.04); }
+  .upload input { display: none; }
+  .upload .tip { margin-top: 6px; }
+  .review { margin-top: 14px; }
+  .review h3 { font-size: .95rem; margin: 0 0 4px; }
+  tr.miss td input.f-price { border-color: var(--bad); }
+  td.chk { width: 34px; }
+  td.chk input { width: 18px; height: 18px; accent-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -85,6 +93,27 @@
         <button class="small" id="btn-copy">複製</button>
         <a id="btn-preview" target="_blank" rel="noopener"><button class="ghost small" type="button">預覽</button></a>
       </div>
+    </div>
+
+    <div class="panel">
+      <h2>上傳菜單照片，自動帶入品項</h2>
+      <div class="upload">
+        <input id="menu-file" type="file" accept="image/jpeg,image/png,image/webp">
+        <button class="small" type="button" id="btn-upload">選擇菜單照片</button>
+        <p class="tip" id="upload-tip">AI 讀出品名與價格，並依品項建議能量屬性與特色。加入前你可以逐筆修改，或取消勾選不要的品項。</p>
+      </div>
+      <div id="review" class="review hidden">
+        <h3>辨識結果（尚未上架）</h3>
+        <p class="tip">請核對品名與價格是否和菜單一致；價格欄紅框表示照片上看不清楚，需要手動填寫。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>品名</th><th>價格（NT$）</th><th>能量屬性</th><th>特色</th></tr></thead>
+            <tbody id="review-rows"></tbody>
+          </table>
+        </div>
+        <div class="row"><button id="btn-import">加入勾選的品項</button><button class="ghost small" id="btn-discard">放棄這次辨識</button></div>
+      </div>
+      <div class="err" id="upload-err"></div>
     </div>
 
     <div class="panel">
@@ -181,6 +210,73 @@
   $('btn-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('shop-url').value); $('btn-copy').textContent = '已複製'; } catch { $('shop-url').select(); }
     setTimeout(() => { $('btn-copy').textContent = '複製'; }, 1500);
+  });
+
+  // 菜單照片辨識
+  let drafts = [];
+  $('btn-upload').addEventListener('click', () => $('menu-file').click());
+  $('menu-file').addEventListener('change', async () => {
+    const f = $('menu-file').files[0];
+    $('menu-file').value = '';
+    if (!f) return;
+    $('upload-err').textContent = '';
+    if (f.size > 8 * 1024 * 1024) { $('upload-err').textContent = '照片請小於 8MB'; return; }
+    const fd = new FormData(); fd.append('photo', f);
+    $('btn-upload').disabled = true; $('btn-upload').textContent = '辨識中…';
+    try {
+      const res = await fetch(`/api/merchants/${encodeURIComponent(shop.id)}/menu-photo`, { method: 'POST', headers: { 'X-Merchant-Key': cred.key }, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '辨識失敗');
+      if (!data.items.length) throw new Error('照片中沒有辨識到菜單品項，請換一張較清楚的照片');
+      const exist = new Set(shop.products.map((p) => p.name));
+      drafts = data.items.map((it) => ({ ...it, on: !exist.has(it.name), dup: exist.has(it.name) }));
+      renderDrafts();
+    } catch (e) { $('upload-err').textContent = e.message; }
+    $('btn-upload').disabled = false; $('btn-upload').textContent = '選擇菜單照片';
+  });
+  function renderDrafts() {
+    $('review').classList.toggle('hidden', !drafts.length);
+    $('review-rows').innerHTML = drafts.map((d, i) => `
+      <tr data-i="${i}" class="${d.price ? '' : 'miss'}">
+        <td class="chk"><input type="checkbox" class="d-on"${d.on ? ' checked' : ''}></td>
+        <td><input class="f-name" maxlength="30" value="${esc(d.name)}">${d.dup ? '<div class="tip">菜單已有同名品項</div>' : ''}</td>
+        <td class="price"><input class="f-price" type="number" min="1" value="${d.price ?? ''}" placeholder="待填"></td>
+        <td class="el"><select class="f-element">${opts(d.element)}</select></td>
+        <td><input class="f-mood" maxlength="40" value="${esc(d.mood)}"></td>
+      </tr>`).join('');
+    $('btn-import').textContent = `加入勾選的品項（${drafts.filter((d) => d.on).length}）`;
+  }
+  function syncDraft(ev) {
+    const tr = ev.target.closest('tr[data-i]'); if (!tr) return;
+    const d = drafts[tr.dataset.i];
+    d.on = tr.querySelector('.d-on').checked;
+    d.name = tr.querySelector('.f-name').value;
+    d.price = tr.querySelector('.f-price').value;
+    d.element = tr.querySelector('.f-element').value;
+    d.mood = tr.querySelector('.f-mood').value;
+    tr.classList.toggle('miss', !d.price);
+    $('btn-import').textContent = `加入勾選的品項（${drafts.filter((x) => x.on).length}）`;
+  }
+  $('review-rows').addEventListener('input', syncDraft);
+  $('review-rows').addEventListener('change', syncDraft);
+  $('btn-discard').addEventListener('click', () => { drafts = []; renderDrafts(); });
+  $('btn-import').addEventListener('click', async () => {
+    $('upload-err').textContent = '';
+    const picked = drafts.filter((d) => d.on);
+    if (!picked.length) { $('upload-err').textContent = '請至少勾選一個品項'; return; }
+    const missing = picked.filter((d) => !d.price);
+    if (missing.length) { $('upload-err').textContent = `「${missing.map((d) => d.name).join('、')}」還沒有填價格`; return; }
+    let done = 0;
+    try {
+      for (const d of picked) { await add(d); done += 1; d.added = true; }
+      drafts = drafts.filter((d) => !d.added);
+      if (drafts.every((d) => !d.on)) drafts = [];
+      renderDrafts(); render();
+      $('menu-err').innerHTML = `<span class="ok">已加入 ${done} 個品項，可以在下方繼續修改</span>`;
+    } catch (e) {
+      drafts = drafts.filter((d) => !d.added); renderDrafts(); render();
+      $('upload-err').textContent = `已加入 ${done} 項，其餘失敗：${e.message}`;
+    }
   });
 
   const base = () => `/api/merchants/${encodeURIComponent(shop.id)}/products`;
