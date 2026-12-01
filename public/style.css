@@ -834,11 +834,11 @@ body.collab .more-title { margin-top: 2rem; }
 
 /* 聯名：最上方標題（兩排：Logo＋標題、副標） */
 .collab-header { padding-top: 1.6rem; padding-bottom: 1.1rem; border-bottom: 1px solid color-mix(in srgb, var(--shop) 30%, var(--border)); }
-.collab-header .collab-lockup { display: inline-flex; vertical-align: middle; gap: 8px; margin: 0 14px 0 0; }
-.collab-header .collab-badge { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-.collab-header .collab-badge.star span { font-size: .72rem; letter-spacing: .06em; padding-left: .06em; }
-.collab-header .collab-x { font-size: 1.1rem; }
-.collab-header .site-title { display: inline-block; vertical-align: middle; font-size: 1.7rem; letter-spacing: .18em; }
+.collab-header .collab-lockup { display: inline-flex; vertical-align: middle; gap: 12px; margin: 0 18px 0 0; }
+.collab-header .collab-badge { width: 58px; height: 58px; border-radius: 15px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.collab-header .collab-badge.star span { font-size: 1rem; letter-spacing: .08em; padding-left: .08em; }
+.collab-header .collab-x { font-size: 1.5rem; }
+.collab-header .site-title { display: inline-block; vertical-align: middle; font-size: 2rem; letter-spacing: .3em; }
 .collab-header .site-subtitle { margin-top: .5rem; }
 .collab-header .site-subtitle b { color: color-mix(in srgb, var(--shop) 45%, #ffffff); font-weight: 600; }
 body.collab .collab-hero { margin-top: 1.4rem; padding-top: 2rem; }
@@ -852,5 +852,5 @@ body.collab .collab-hero { margin-top: 1.4rem; padding-top: 2rem; }
 .collab-tarot .spread-options input { accent-color: var(--shop); }
 .collab-tarot #btn-draw { background: var(--shop); border-color: var(--shop); color: var(--on-shop); font-weight: 700; }
 .collab-tarot .deck-card:hover, .collab-tarot .deck-card:focus-visible { box-shadow: 0 8px 20px color-mix(in srgb, var(--shop) 45%, transparent); }
-@media (max-width: 560px) { .collab-steps li { min-width: 0; flex-basis: 100%; } .collab-header .collab-badge { width: 34px; height: 34px; } .collab-header .site-title { font-size: 1.4rem; } }
+@media (max-width: 560px) { .collab-steps li { min-width: 0; flex-basis: 100%; } .collab-header .collab-badge { width: 46px; height: 46px; } .collab-header .site-title { font-size: 1.6rem; letter-spacing: .2em; } }
 @media (max-width: 560px) { .collab-header { padding-top: 3.6rem; } }
