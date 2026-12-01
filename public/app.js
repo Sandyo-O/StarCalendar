@@ -1036,29 +1036,29 @@
       shop = info;
       const icon = info.type === '餐廳' ? '🍽️' : info.type === '咖啡廳' ? '☕' : info.type === '甜點店' ? '🍰' : '🧋';
       document.getElementById('btn-drink').textContent = `${icon} 推薦「${info.name}」今日幸運品項`;
-      // 套用店家品牌：主色與 Logo
-      if (info.color && /^#[0-9a-fA-F]{6}$/.test(info.color)) {
-        const n = parseInt(info.color.slice(1), 16); const r = n >> 16; const g = (n >> 8) & 255; const bl = n & 255;
-        const lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
-        const root = document.documentElement.style;
-        root.setProperty('--accent', info.color);
-        root.setProperty('--accent-soft', `color-mix(in srgb, ${info.color} 70%, #ffffff)`);
-        root.setProperty('--accent-dim', `rgba(${r}, ${g}, ${bl}, 0.4)`);
-        root.setProperty('--on-accent', lum > 0.6 ? '#1a1712' : '#ffffff');
-        document.body.classList.add('shop-themed');
-      }
-      const bar = document.createElement('div');
-      bar.className = 'shop-bar';
-      bar.innerHTML = `${info.logo ? `<img class="shop-logo" src="${esc(info.logo)}" alt="">` : esc(icon)}<span><strong>${esc(info.name)}</strong> × 星曆：占卜完可以看今天的幸運品項</span>`;
-      document.body.prepend(bar);
-      document.body.classList.add('has-shop-bar');
-      // 標題區放上店家 Logo 與店名，背景加入品牌色
-      const hero = document.createElement('div');
-      hero.className = 'shop-hero';
-      hero.innerHTML = `${info.logo ? `<img class="shop-hero-logo" src="${esc(info.logo)}" alt="">` : `<span class="shop-hero-icon">${esc(icon)}</span>`}<span class="shop-hero-name">${esc(info.name)}</span><span class="shop-hero-x">×</span>`;
-      const header = document.querySelector('.site-header');
-      header.insertBefore(hero, header.querySelector('.site-title'));
-      document.body.classList.add('shop-page');
+      // 聯名頁：品牌色只用在聯名主視覺與推薦區，其餘維持星曆原本設計
+      const color = info.color && /^#[0-9a-fA-F]{6}$/.test(info.color) ? info.color : '#b3925f';
+      const n = parseInt(color.slice(1), 16);
+      const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      document.body.style.setProperty('--shop', color);
+      document.body.style.setProperty('--on-shop', lum > 0.62 ? '#1a1712' : '#ffffff');
+      document.body.classList.add('collab');
+      const mark = info.logo ? `<img src="${esc(info.logo)}" alt="${esc(info.name)}">` : `<span class="collab-icon">${esc(icon)}</span>`;
+      const hero = document.createElement('section');
+      hero.className = 'collab-hero';
+      hero.innerHTML = `
+        <div class="collab-lockup">
+          <span class="collab-badge">${mark}</span>
+          <span class="collab-x">×</span>
+          <span class="collab-badge star"><span>星曆</span></span>
+        </div>
+        <div class="collab-chip">${esc(info.name)} × 星曆　聯名占卜</div>
+        <h2 class="collab-title">抽一張牌，看看今天適合點什麼</h2>
+        <p class="collab-sub">占卜完，依你抽到的牌推薦一項 ${esc(info.name)} 的今日幸運${info.type === '餐廳' ? '餐點' : '品項'}。品項與價格皆經程式核對菜單。</p>
+        <button type="button" class="collab-cta">開始聯名占卜</button>`;
+      const sel = document.getElementById('view-select');
+      sel.insertBefore(hero, sel.firstChild);
+      hero.querySelector('.collab-cta').addEventListener('click', () => document.querySelector('.method-card[data-method="tarot"]').click());
     }).catch(() => {});
   }
 
