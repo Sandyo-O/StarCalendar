@@ -15,6 +15,7 @@ const { enhancedChat } = require('./lib/chat');
 const sessions = require('./lib/sessions');
 const { recommendDrink, BRAND } = require('./lib/brand');
 const reports = require('./lib/reports');
+const merchants = require('./lib/merchants');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -97,12 +98,19 @@ app.post('/api/tarot/drink', rateLimit, async (req, res) => {
   try {
     const session = sessions.chats.get(req.body.sessionId);
     if (!session || !session.lockedCards) return res.status(400).json({ error: '這次的占卜已經過期了，請重新抽牌。' });
-    if (!session.drink) {
-      const r = await recommendDrink(askGemini, { question: session.question, cards: session.lockedCards });
+    // 有店家專屬網址時用該店菜單，否則用示範品牌「星曆茶飲」
+    const shop = req.body.shop ? merchants.get(req.body.shop) : null;
+    if (req.body.shop && !shop) return res.status(404).json({ error: '找不到這家店，可能已失效。' });
+    const catalog = shop ? merchants.catalog(shop) : BRAND;
+    if (!catalog.products.length) return res.status(400).json({ error: '這家店還沒有上架品項。' });
+    const key = shop ? shop.id : 'demo';
+    session.drinks = session.drinks || {};
+    if (!session.drinks[key]) {
+      const r = await recommendDrink(askGemini, { question: session.question, cards: session.lockedCards, catalog });
       metrics.drink(r.status, r.rejected.flat());
-      session.drink = { brand: BRAND.name, product: r.product, card: r.card, reason: r.reason, status: r.status, rejected: r.rejected };
+      session.drinks[key] = { brand: catalog.name, merchant: !!shop, product: r.product, card: r.card, reason: r.reason, status: r.status, rejected: r.rejected };
     }
-    res.json(session.drink);
+    res.json(session.drinks[key]);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: '推薦暫時無法產生，請稍後再試。' });
@@ -198,6 +206,42 @@ app.post('/api/pro/review', requirePro, (req, res) => {
   if (f.error) return res.status(404).json({ error: f.error });
   metrics.share('服務者確認正式報告');
   res.json({ review: f.report.review });
+});
+
+// ---------------------------------------------------------------------------
+// 店家方案：建立店家、管理品項（需店家管理金鑰），公開資訊供專屬網址使用
+// ---------------------------------------------------------------------------
+function requireMerchant(req, res, next) {
+  const m = merchants.auth(req.params.id, req.get('x-merchant-key'));
+  if (!m) return res.status(401).json({ error: '店家編號或管理金鑰錯誤' });
+  req.merchant = m;
+  next();
+}
+app.post('/api/merchants', rateLimit, (req, res) => {
+  const r = merchants.create(req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  metrics.merchant('建立店家');
+  res.json(r);
+});
+app.get('/api/merchants/:id/public', (req, res) => {
+  const m = merchants.get(req.params.id);
+  if (!m) return res.status(404).json({ error: '找不到這家店' });
+  res.json(merchants.publicInfo(m));
+});
+app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), products: req.merchant.products, types: merchants.TYPES }));
+app.post('/api/merchants/:id/products', requireMerchant, (req, res) => {
+  const r = merchants.addProduct(req.merchant, req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  res.json({ products: req.merchant.products });
+});
+app.put('/api/merchants/:id/products/:pid', requireMerchant, (req, res) => {
+  const r = merchants.updateProduct(req.merchant, req.params.pid, req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  res.json({ products: req.merchant.products });
+});
+app.delete('/api/merchants/:id/products/:pid', requireMerchant, (req, res) => {
+  if (!merchants.deleteProduct(req.merchant, req.params.pid)) return res.status(404).json({ error: '找不到這個品項' });
+  res.json({ products: req.merchant.products });
 });
 
 // ---------------------------------------------------------------------------

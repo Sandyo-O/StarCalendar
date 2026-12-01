@@ -190,3 +190,25 @@ test('模擬付款資訊隨申請保存，並顯示在命理師清單', () => {
   assert.deepStrictEqual(reports.queue().find((c) => c.id === r.id).payment, { amount: 299, mock: true });
   assert.strictEqual(reports.status(r.id, r.ownerToken).payment.orderNo, 'SP0000001');
 });
+
+// 店家方案
+test('店家菜單：AI 推薦不在該店菜單上的品項會被退回，規則推薦只用該店品項', () => {
+  const { validate, ruleBased } = require('../lib/brand');
+  const merchants = require('../lib/merchants');
+  const { id, key } = merchants.create({ name: '測試餐廳', type: '餐廳' });
+  const m = merchants.auth(id, key);
+  assert.ok(m);
+  assert.equal(merchants.auth(id, 'wrong'), null);
+  assert.ok(merchants.addProduct(m, { name: '牛肉麵', price: 180, element: '火' }).product);
+  assert.ok(merchants.addProduct(m, { name: '', price: 10 }).error);
+  assert.ok(merchants.addProduct(m, { name: '湯', price: -1 }).error);
+  const catalog = merchants.catalog(m);
+  const cards = [{ name: '權杖騎士', arcana: 'minor', suit: '權杖', reversed: false, position: '現在' }];
+  const bad = validate(JSON.stringify({ product_id: 'D01', name: '烈焰紅柚綠', price: 65, card: '權杖騎士', reason: '《權杖騎士》' }), cards, catalog);
+  assert.equal(bad.ok, false);
+  const wrongPrice = validate(JSON.stringify({ product_id: 'P001', name: '牛肉麵', price: 150, card: '權杖騎士', reason: '《權杖騎士》' }), cards, catalog);
+  assert.equal(wrongPrice.ok, false);
+  const good = validate(JSON.stringify({ product_id: 'P001', name: '牛肉麵', price: 180, card: '權杖騎士', reason: '《權杖騎士》帶來行動力' }), cards, catalog);
+  assert.equal(good.ok, true);
+  assert.equal(ruleBased(cards, catalog).product_id, 'P001');
+});

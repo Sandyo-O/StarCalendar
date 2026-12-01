@@ -864,29 +864,45 @@
   });
   document.getElementById('btn-share').addEventListener('click', (e) => startShare('code', e.currentTarget, document.getElementById('share-output')));
 
-  // 品牌互動行銷示範
+  // 店家專屬網址（?shop=店家編號）：推薦改用該店菜單；沒有時維持「星曆茶飲」示範
+  let shop = null;
+  const shopId = new URLSearchParams(location.search).get('shop');
+  if (shopId) {
+    fetch(`/api/merchants/${encodeURIComponent(shopId)}/public`).then((r) => (r.ok ? r.json() : null)).then((info) => {
+      if (!info) return;
+      shop = info;
+      const icon = info.type === '餐廳' ? '🍽️' : info.type === '咖啡廳' ? '☕' : info.type === '甜點店' ? '🍰' : '🧋';
+      document.getElementById('btn-drink').textContent = `${icon} 推薦「${info.name}」今日幸運品項`;
+      const bar = document.createElement('div');
+      bar.className = 'shop-bar';
+      bar.textContent = `${icon} ${info.name} × 星曆：占卜完可以看今天的幸運品項`;
+      document.body.prepend(bar);
+    }).catch(() => {});
+  }
+
+  // 品牌互動行銷：示範品牌或店家菜單
   document.getElementById('btn-drink').addEventListener('click', async () => {
     const btn = document.getElementById('btn-drink');
     const out = document.getElementById('drink-output');
     btn.disabled = true;
     out.classList.remove('hidden');
-    out.innerHTML = '<p class="muted">占卜師正在為你挑選飲品<span class="dots"><i></i><i></i><i></i></span></p>';
+    out.innerHTML = `<p class="muted">占卜師正在為你挑選${shop ? '品項' : '飲品'}<span class="dots"><i></i><i></i><i></i></span></p>`;
     try {
-      const d = await postJSON('/api/tarot/drink', { sessionId });
+      const d = await postJSON('/api/tarot/drink', shop ? { sessionId, shop: shop.id } : { sessionId });
       const badge = d.status === 'fallback'
         ? '<span class="check-badge warn">AI 推薦未通過核對，已改用品牌規則推薦</span>'
         : `<span class="check-badge ok">✓ 商品名稱與價格已核對菜單${d.status === 'fixed' ? '（重新生成 1 次）' : ''}</span>`;
       const rejected = (d.rejected || []).filter((e) => e.length)
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次推薦被退回：${errs.map(esc).join('；')}</p>`).join('');
       out.innerHTML = `<div class="drink-card">
-          <div class="drink-brand">${esc(d.brand)}・今日幸運飲品</div>
+          <div class="drink-brand">${esc(d.brand)}・今日幸運${d.merchant ? '品項' : '飲品'}</div>
           <div class="drink-name">${esc(d.product.name)}</div>
           <div class="drink-price">NT$ ${esc(d.product.price)}</div>
           <p class="drink-reason">${inlineMd(d.reason)}</p>
-          <p class="basis">依據：《${esc(d.card)}》・飲品特色「${esc(d.product.mood)}」</p>
+          <p class="basis">依據：《${esc(d.card)}》${d.product.mood ? `・品項特色「${esc(d.product.mood)}」` : ''}</p>
           ${badge}${rejected}
         </div>
-        <p class="drink-note">示範用虛構品牌，展示 AI 推薦經程式核對後才顯示，避免推薦不存在的商品或錯誤價格。</p>`;
+        <p class="drink-note">${d.merchant ? '品項與價格來自店家後台的菜單，AI 推薦經程式核對後才顯示。' : '示範用虛構品牌，展示 AI 推薦經程式核對後才顯示，避免推薦不存在的商品或錯誤價格。'}</p>`;
     } catch (e) {
       out.innerHTML = `<p style="color:#ff8a8a">${esc(e.message)}</p>`;
       btn.disabled = false;

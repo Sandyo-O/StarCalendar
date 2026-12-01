@@ -157,6 +157,7 @@
         tile('API 呼叫', fmt(s.api.calls), `平均 ${s.api.calls ? (s.api.ms / s.api.calls / 1000).toFixed(1) : '—'} 秒・失敗 ${s.api.failures}`),
         tile('審閱收入（模擬）', `NT$ ${fmt(s.payment.revenue)}`, `付款 ${fmt(s.payment.orders)} 筆・展示用，未實際收款`),
         tile('報告分享', fmt(s.share['建立分享碼']), `服務者確認 ${fmt(s.share['服務者確認正式報告'])}・撤銷 ${fmt(s.share['消費者撤銷授權'])}`),
+        tile('合作店家', fmt(s.merchants || 0), '店家後台建立的店家數'),
         tile('Token 用量', fmt(s.api.inputTokens + s.api.outputTokens), `輸入 ${fmt(s.api.inputTokens)}・輸出 ${fmt(s.api.outputTokens)}`),
       ].join('');
       stack('outcome', 'outcome-legend', [

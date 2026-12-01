@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星曆店家後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #14161c; --panel: #1a1d24; --panel-alt: #20242c; --border: rgba(255,255,255,.08); --accent: #b3925f; --accent-soft: #c9ac7c; --text: #e7e5e0; --dim: #93969f; --good: #7fa889; --bad: #c9776a; --warn: #c9ac7c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', sans-serif; line-height: 1.7; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-family: 'Noto Serif TC', serif; font-size: 1.6rem; margin: 0; }
+  .demo { display: inline-block; margin-left: 10px; padding: 1px 10px; font-size: .75rem; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; vertical-align: 4px; font-family: 'Noto Sans TC', sans-serif; }
+  .lead { color: var(--dim); font-size: .9rem; margin: 6px 0 22px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+  .panel h2 { font-size: 1rem; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: .85rem; color: var(--dim); margin: 8px 0 4px; }
+  input, select { width: 100%; background: #12141a; color: var(--text); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 9px 11px; font: inherit; }
+  button { padding: 9px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #1a1712; font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent-soft); }
+  button.small { padding: 4px 12px; font-size: .85rem; }
+  button.danger { border-color: var(--bad); color: var(--bad); background: transparent; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .err { color: var(--bad); margin-top: 8px; min-height: 1em; }
+  .ok { color: var(--good); }
+  .hidden { display: none !important; }
+  .key-box { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--warn); border-radius: 8px; background: rgba(201,172,124,.06); font-size: .92rem; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; background: #0f1116; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  .shop-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  .shop-name { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; }
+  .url-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .url-row input { flex: 1; min-width: 240px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--dim); font-weight: 500; font-size: .82rem; }
+  td input, td select { padding: 6px 8px; }
+  td.price input { width: 90px; }
+  td.el select { width: 140px; }
+  td.act { white-space: nowrap; }
+  .tip { color: var(--dim); font-size: .85rem; margin: 6px 0 0; }
+  .empty { color: var(--dim); text-align: center; padding: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>星曆店家後台<span class="demo">展示版</span></h1>
+  <p class="lead">飲料店、餐廳、咖啡廳都能使用：建立店家、上架品項與價格，取得店家專屬網址。客人從這個網址占卜後，系統會從你的菜單推薦「今日幸運品項」，品名與價格都經程式核對，不會推薦菜單上沒有的東西。</p>
+
+  <section id="auth" class="grid">
+    <div class="panel">
+      <h2>建立新店家</h2>
+      <label for="new-name">店名</label>
+      <input id="new-name" maxlength="30" placeholder="例如：花蓮小日子咖啡">
+      <label for="new-type">類型</label>
+      <select id="new-type"><option>飲料店</option><option>餐廳</option><option>咖啡廳</option><option>甜點店</option><option>其他</option></select>
+      <div class="row"><button id="btn-create">建立店家</button></div>
+      <div class="err" id="create-err"></div>
+    </div>
+    <div class="panel">
+      <h2>登入既有店家</h2>
+      <label for="login-id">店家編號</label>
+      <input id="login-id" autocomplete="username">
+      <label for="login-key">管理金鑰</label>
+      <input id="login-key" type="password" autocomplete="current-password">
+      <div class="row"><button id="btn-login" class="ghost">登入</button></div>
+      <div class="err" id="login-err"></div>
+    </div>
+  </section>
+
+  <section id="shop" class="hidden">
+    <div class="panel">
+      <div class="shop-head">
+        <div><span class="shop-name" id="shop-name"></span> <span class="tip" id="shop-type"></span></div>
+        <button class="ghost small" id="btn-logout">登出</button>
+      </div>
+      <div id="key-box" class="key-box hidden"></div>
+      <label for="shop-url">店家專屬網址（放在桌貼 QR Code、LINE 官方帳號或 IG 連結）</label>
+      <div class="url-row">
+        <input id="shop-url" readonly>
+        <button class="small" id="btn-copy">複製</button>
+        <a id="btn-preview" target="_blank" rel="noopener"><button class="ghost small" type="button">預覽</button></a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>菜單品項</h2>
+      <p class="tip">「能量屬性」決定牌和品項的配對：火＝熱情行動、水＝情感關係、風＝思考決斷、土＝穩定踏實、星＝直覺與轉變。AI 會依抽到的牌從這張表挑選，選錯會被退回；兩次都不通過就依屬性規則推薦。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>編號</th><th>品名</th><th>價格（NT$）</th><th>能量屬性</th><th>特色（給 AI 參考）</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot>
+            <tr>
+              <td class="tip">新增</td>
+              <td><input id="add-name" maxlength="30" placeholder="品名"></td>
+              <td class="price"><input id="add-price" type="number" min="1" placeholder="價格"></td>
+              <td class="el"><select id="add-element"></select></td>
+              <td><input id="add-mood" maxlength="40" placeholder="例如：清爽、提神"></td>
+              <td class="act"><button class="small" id="btn-add">新增</button></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="err" id="menu-err"></div>
+      <div class="row"><button class="ghost small" id="btn-sample">一鍵帶入範例菜單</button><span class="tip">展示版資料存在伺服器記憶體，服務重啟後會清除。</span></div>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const ELEMENTS = [['火', '火・熱情行動'], ['水', '水・情感關係'], ['風', '風・思考決斷'], ['土', '土・穩定踏實'], ['星', '星・直覺轉變']];
+  const SAMPLE = {
+    飲料店: [['招牌紅茶拿鐵', 60, '土', '濃郁、安心'], ['百香雙響炮', 65, '火', '酸甜、活力'], ['冬瓜檸檬', 50, '水', '清爽、溫柔'], ['茉莉綠茶', 35, '風', '清新、專注'], ['黑糖珍珠鮮奶', 75, '星', '驚喜、療癒']],
+    餐廳: [['炙燒牛肉丼', 220, '火', '豪邁、帶勁'], ['味噌鮭魚定食', 260, '水', '溫暖、照顧自己'], ['青醬雞肉義大利麵', 230, '風', '清爽、思路清晰'], ['古早味滷肉飯套餐', 150, '土', '踏實、熟悉'], ['主廚隨興甜點', 120, '星', '驚喜、轉換心情']],
+  };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let cred = null;
+  let shop = null;
+
+  const opts = (sel) => ELEMENTS.map(([v, t]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${t}</option>`).join('');
+  $('add-element').innerHTML = opts('星');
+
+  async function api(method, url, body) {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(cred ? { 'X-Merchant-Key': cred.key } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '操作失敗');
+    return data;
+  }
+
+  function render() {
+    $('shop-name').textContent = shop.name;
+    $('shop-type').textContent = `${shop.type}・店家編號 ${shop.id}`;
+    const url = `${location.origin}/?shop=${encodeURIComponent(shop.id)}`;
+    $('shop-url').value = url;
+    $('btn-preview').href = url;
+    $('rows').innerHTML = shop.products.length ? shop.products.map((p) => `
+      <tr data-id="${esc(p.id)}">
+        <td class="tip">${esc(p.id)}</td>
+        <td><input class="f-name" maxlength="30" value="${esc(p.name)}"></td>
+        <td class="price"><input class="f-price" type="number" min="1" value="${esc(p.price)}"></td>
+        <td class="el"><select class="f-element">${opts(p.element)}</select></td>
+        <td><input class="f-mood" maxlength="40" value="${esc(p.mood)}"></td>
+        <td class="act"><button class="small ghost b-save">儲存</button> <button class="small danger b-del">刪除</button></td>
+      </tr>`).join('') : '<tr><td colspan="6" class="empty">還沒有品項，請在下方新增，或帶入範例菜單。</td></tr>';
+  }
+
+  async function enter(id, key, fresh) {
+    cred = { id, key };
+    const data = await api('POST', `/api/merchants/${encodeURIComponent(id)}/login`);
+    shop = data;
+    try { sessionStorage.setItem('starpath-merchant', JSON.stringify(cred)); } catch {}
+    $('auth').classList.add('hidden');
+    $('shop').classList.remove('hidden');
+    $('key-box').classList.toggle('hidden', !fresh);
+    if (fresh) $('key-box').innerHTML = `店家建立完成。請記下登入資料，<b>管理金鑰只會顯示這一次</b>：<br>店家編號 <code>${esc(id)}</code>　管理金鑰 <code>${esc(key)}</code>`;
+    render();
+  }
+
+  $('btn-create').addEventListener('click', async () => {
+    $('create-err').textContent = '';
+    try {
+      const r = await api('POST', '/api/merchants', { name: $('new-name').value, type: $('new-type').value });
+      await enter(r.id, r.key, true);
+    } catch (e) { $('create-err').textContent = e.message; }
+  });
+  $('btn-login').addEventListener('click', async () => {
+    $('login-err').textContent = '';
+    try { await enter($('login-id').value.trim(), $('login-key').value.trim(), false); } catch (e) { cred = null; $('login-err').textContent = e.message; }
+  });
+  $('btn-logout').addEventListener('click', () => {
+    cred = null; shop = null;
+    try { sessionStorage.removeItem('starpath-merchant'); } catch {}
+    $('shop').classList.add('hidden'); $('auth').classList.remove('hidden');
+  });
+  $('btn-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('shop-url').value); $('btn-copy').textContent = '已複製'; } catch { $('shop-url').select(); }
+    setTimeout(() => { $('btn-copy').textContent = '複製'; }, 1500);
+  });
+
+  const base = () => `/api/merchants/${encodeURIComponent(shop.id)}/products`;
+  async function add(p) { shop.products = (await api('POST', base(), p)).products; }
+  $('btn-add').addEventListener('click', async () => {
+    $('menu-err').textContent = '';
+    try {
+      await add({ name: $('add-name').value, price: $('add-price').value, element: $('add-element').value, mood: $('add-mood').value });
+      $('add-name').value = ''; $('add-price').value = ''; $('add-mood').value = '';
+      render();
+    } catch (e) { $('menu-err').textContent = e.message; }
+  });
+  $('btn-sample').addEventListener('click', async () => {
+    $('menu-err').textContent = '';
+    try {
+      for (const [name, price, element, mood] of SAMPLE[shop.type === '餐廳' ? '餐廳' : '飲料店']) await add({ name, price, element, mood });
+      render();
+    } catch (e) { $('menu-err').textContent = e.message; render(); }
+  });
+  $('rows').addEventListener('click', async (ev) => {
+    const tr = ev.target.closest('tr[data-id]');
+    if (!tr) return;
+    $('menu-err').textContent = '';
+    try {
+      if (ev.target.classList.contains('b-del')) {
+        shop.products = (await api('DELETE', `${base()}/${tr.dataset.id}`)).products;
+        render();
+      } else if (ev.target.classList.contains('b-save')) {
+        shop.products = (await api('PUT', `${base()}/${tr.dataset.id}`, {
+          name: tr.querySelector('.f-name').value, price: tr.querySelector('.f-price').value,
+          element: tr.querySelector('.f-element').value, mood: tr.querySelector('.f-mood').value,
+        })).products;
+        render();
+        $('menu-err').innerHTML = '<span class="ok">已儲存</span>';
+      }
+    } catch (e) { $('menu-err').textContent = e.message; }
+  });
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('starpath-merchant') || 'null');
+    if (saved) enter(saved.id, saved.key, false).catch(() => { cred = null; });
+  } catch {}
+})();
+</script>
+</body>
+</html>
