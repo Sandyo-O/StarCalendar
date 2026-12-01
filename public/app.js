@@ -1052,6 +1052,13 @@
       bar.innerHTML = `${info.logo ? `<img class="shop-logo" src="${esc(info.logo)}" alt="">` : esc(icon)}<span><strong>${esc(info.name)}</strong> × 星曆：占卜完可以看今天的幸運品項</span>`;
       document.body.prepend(bar);
       document.body.classList.add('has-shop-bar');
+      // 標題區放上店家 Logo 與店名，背景加入品牌色
+      const hero = document.createElement('div');
+      hero.className = 'shop-hero';
+      hero.innerHTML = `${info.logo ? `<img class="shop-hero-logo" src="${esc(info.logo)}" alt="">` : `<span class="shop-hero-icon">${esc(icon)}</span>`}<span class="shop-hero-name">${esc(info.name)}</span><span class="shop-hero-x">×</span>`;
+      const header = document.querySelector('.site-header');
+      header.insertBefore(hero, header.querySelector('.site-title'));
+      document.body.classList.add('shop-page');
     }).catch(() => {});
   }
 

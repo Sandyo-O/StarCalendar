@@ -797,3 +797,23 @@ body.shop-themed .drink-brand, body.shop-themed .drink-price { color: var(--acce
 
 body.has-shop-bar .account-bar { top: 62px; }
 @media (max-width: 560px) { body.has-shop-bar .account-bar { top: 58px; } body.has-shop-bar .site-header { padding-top: 4.4rem; } }
+
+/* ---------- 店家專屬頁：品牌色背景與標題 ---------- */
+body.shop-page {
+  background:
+    radial-gradient(1100px 520px at 50% -8%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 72%),
+    radial-gradient(700px 420px at 0% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(700px 420px at 100% 60%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+body.shop-page .site-header { border-bottom-color: var(--accent-dim); }
+body.shop-page .shop-bar { background: color-mix(in srgb, var(--accent) 30%, var(--bg)); }
+.shop-hero { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px; }
+.shop-hero-logo { height: 72px; width: 72px; object-fit: contain; background: #fff; border-radius: 16px; padding: 4px; box-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+.shop-hero-icon { font-size: 52px; }
+.shop-hero-name { font-family: 'Noto Serif TC', serif; font-size: 2rem; font-weight: 700; color: var(--accent-soft); letter-spacing: .06em; }
+.shop-hero-x { font-size: 1.6rem; color: var(--text-dim); }
+body.shop-page .method-card.featured { border-color: var(--accent); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), var(--bg-panel)); }
+body.shop-page .method-card { background: color-mix(in srgb, var(--accent) 5%, var(--bg-panel)); }
+@media (max-width: 560px) { .shop-hero-logo { height: 54px; width: 54px; } .shop-hero-name { font-size: 1.5rem; } }
