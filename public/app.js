@@ -1047,29 +1047,35 @@
       const hero = document.createElement('section');
       hero.className = 'collab-hero';
       hero.innerHTML = `
-        <div class="collab-lockup">
-          <span class="collab-badge">${mark}</span>
-          <span class="collab-x">×</span>
-          <span class="collab-badge star"><span>星曆</span></span>
-        </div>
-        <div class="collab-chip">${esc(info.name)} × 星曆　聯名占卜</div>
         <h2 class="collab-title">抽一張牌，看看今天適合點什麼</h2>
         <p class="collab-sub">占卜完，依你抽到的牌推薦一項 ${esc(info.name)} 的今日幸運${info.type === '餐廳' ? '餐點' : '品項'}。品項與價格皆經程式核對菜單。</p>
         <button type="button" class="collab-cta">開始聯名占卜</button>`;
       const sel = document.getElementById('view-select');
       sel.insertBefore(hero, sel.firstChild);
       hero.querySelector('.collab-cta').addEventListener('click', () => document.querySelector('.method-card[data-method="tarot"]').click());
-      // 點進去的抽牌頁、結果頁：上方聯名識別條
       const item = info.type === '餐廳' ? '餐點' : '品項';
       const mini = info.logo ? `<img src="${esc(info.logo)}" alt="">` : `<span>${esc(icon)}</span>`;
-      ['view-tarot', 'view-result'].forEach((vid) => {
-        const strip = document.createElement('div');
-        strip.className = 'collab-strip';
-        strip.innerHTML = `<span class="cs-badge">${mini}</span><span class="cs-x">×</span><span class="cs-badge star">星曆</span>
-          <span class="cs-text"><b>${esc(info.name)} × 星曆</b>　聯名占卜<small>${vid === 'view-tarot' ? `抽完牌，推薦你一項今日幸運${item}` : `看完解讀，往下看你的今日幸運${item}`}</small></span>`;
-        const back = document.querySelector(`#${vid} .back-btn`);
-        back.insertAdjacentElement('afterend', strip);
-      });
+      // 最上方標題：聯名占卜（每一頁都看得到）
+      const header = document.querySelector('.site-header');
+      header.classList.add('collab-header');
+      const lock = document.createElement('div');
+      lock.className = 'collab-lockup';
+      lock.innerHTML = `<span class="collab-badge">${mark}</span><span class="collab-x">×</span><span class="collab-badge star"><span>星曆</span></span>`;
+      header.insertBefore(lock, header.querySelector('.site-title'));
+      header.querySelector('.site-title').textContent = '聯名占卜';
+      header.querySelector('.site-subtitle').innerHTML = `<b>${esc(info.name)} × 星曆</b>｜每一句解讀都有依據的 AI 塔羅`;
+      document.title = `${info.name} × 星曆 聯名占卜`;
+      // 抽牌頁：聯名專屬設計
+      const tv = document.getElementById('view-tarot');
+      tv.classList.add('collab-tarot');
+      tv.querySelector('.view-title').textContent = '聯名塔羅占卜';
+      const steps = document.createElement('ol');
+      steps.className = 'collab-steps';
+      steps.innerHTML = `<li><b>1</b>問一個問題</li><li><b>2</b>憑直覺抽牌</li><li><b>3</b>看解讀與今日幸運${item}</li>`;
+      tv.querySelector('.view-title').insertAdjacentElement('afterend', steps);
+      document.querySelectorAll('#view-tarot .back-btn, #view-result .back-btn').forEach((b) => { b.textContent = '← 回聯名首頁'; });
+      document.getElementById('btn-draw').textContent = '開始抽牌';
+      const single = document.querySelector('input[name="spread"][value="single"]'); if (single) single.checked = true;
       document.getElementById('tarot-question').placeholder = `例如：今天適合做什麼？最近工作順利嗎？（占卜完會推薦 ${info.name} 的幸運${item}）`;
       // 結果頁：推薦區移到解讀正下方，加上店家標題
       const dbox = document.getElementById('drink-box');

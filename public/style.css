@@ -817,16 +817,9 @@ body.collab .drink-card { border-color: var(--shop); border-width: 1px; }
 body.collab .drink-brand, body.collab .drink-price { color: color-mix(in srgb, var(--shop) 65%, #ffffff); }
 @media (max-width: 560px) { .collab-badge { width: 64px; height: 64px; border-radius: 16px; } .collab-title { font-size: 1.35rem; } }
 
-/* 聯名：抽牌頁、結果頁上方識別條 */
-.collab-strip { display: flex; align-items: center; gap: 10px; margin: 0 0 1.2rem; padding: 10px 14px; border-radius: 12px; background: radial-gradient(120% 200% at 0% 0%, color-mix(in srgb, var(--shop) 16%, transparent), transparent 60%), var(--bg-panel); border: 1px solid color-mix(in srgb, var(--shop) 30%, var(--border-strong)); border-left: 4px solid var(--shop); }
 .cs-badge { width: 38px; height: 38px; flex: none; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 20px; }
 .cs-badge img { max-width: 86%; max-height: 86%; object-fit: contain; }
-.cs-badge.star { background: #14161c; border: 1px solid var(--accent-dim); color: #e8d6b0; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: .72rem; letter-spacing: .08em; }
 .cs-badge.lg { width: 52px; height: 52px; border-radius: 13px; }
-.cs-x { color: var(--text-dim); font-size: 1rem; }
-.cs-text { margin-left: 6px; font-size: .9rem; color: var(--text-main); line-height: 1.4; }
-.cs-text b { color: color-mix(in srgb, var(--shop) 45%, #ffffff); font-weight: 600; }
-.cs-text small { display: block; color: var(--text-dim); font-size: .78rem; }
 /* 聯名：結果頁的推薦區 */
 body.collab #drink-box { margin: 1.4rem 0; padding: 18px 18px 16px; border-radius: 14px; background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--shop) 14%, transparent), transparent 60%), var(--bg-panel); border: 1px solid color-mix(in srgb, var(--shop) 35%, var(--border-strong)); border-top: 4px solid var(--shop); }
 .collab-drink-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
@@ -835,7 +828,26 @@ body.collab #drink-box { margin: 1.4rem 0; padding: 18px 18px 16px; border-radiu
 body.collab #btn-drink { width: 100%; background: var(--shop); color: var(--on-shop); border: none; font-weight: 700; padding: .8rem; border-radius: 10px; }
 body.collab #btn-drink:disabled { opacity: .55; }
 body.collab .drink-card { background: var(--bg); }
-@media (max-width: 560px) { .cs-text small { display: none; } }
 
 body.collab .method-hero { display: none; }
 body.collab .more-title { margin-top: 2rem; }
+
+/* 聯名：最上方標題 */
+.collab-header .collab-lockup { margin-bottom: .9rem; gap: 14px; }
+.collab-header .collab-badge { width: 58px; height: 58px; border-radius: 15px; }
+.collab-header .collab-badge.star span { font-size: 1rem; }
+.collab-header .site-title { letter-spacing: .3em; padding-left: .3em; }
+.collab-header .site-subtitle b { color: color-mix(in srgb, var(--shop) 45%, #ffffff); font-weight: 600; }
+.collab-header { border-bottom: 1px solid color-mix(in srgb, var(--shop) 30%, var(--border)); }
+body.collab .collab-hero { margin-top: 1.4rem; padding-top: 2rem; }
+.collab-hero .collab-title { margin-top: 0; }
+/* 聯名：抽牌頁 */
+.collab-steps { list-style: none; display: flex; gap: 10px; padding: 0; margin: -.4rem 0 1.4rem; flex-wrap: wrap; }
+.collab-steps li { flex: 1; min-width: 150px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-panel); border: 1px solid var(--border); font-size: .9rem; color: var(--text-main); }
+.collab-steps b { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--shop); color: var(--on-shop); display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+.collab-tarot .form-block { border-top: 4px solid var(--shop); }
+.collab-tarot .style-btn.active { border-color: var(--shop); background: color-mix(in srgb, var(--shop) 14%, var(--bg-panel)); color: var(--text-main); }
+.collab-tarot .spread-options input { accent-color: var(--shop); }
+.collab-tarot #btn-draw { background: var(--shop); border-color: var(--shop); color: var(--on-shop); font-weight: 700; }
+.collab-tarot .deck-card:hover, .collab-tarot .deck-card:focus-visible { box-shadow: 0 8px 20px color-mix(in srgb, var(--shop) 45%, transparent); }
+@media (max-width: 560px) { .collab-steps li { min-width: 0; flex-basis: 100%; } .collab-header .collab-badge { width: 48px; height: 48px; } }
