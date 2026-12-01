@@ -725,3 +725,24 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 
 /* 店家專屬網址的頂部提示 */
 .shop-bar { position: relative; z-index: 5; text-align: center; padding: 8px 16px; font-size: .9rem; background: rgba(201,172,124,.14); color: #e8d6b0; border-bottom: 1px solid rgba(201,172,124,.3); }
+
+/* ---------- 首頁：塔羅為主、其他為延伸 ---------- */
+.method-hero { margin-top: 2rem; }
+.method-card.featured { width: 100%; padding: 2.2rem 1.5rem; border-color: var(--accent-dim); background: linear-gradient(180deg, rgba(179,146,95,.08), var(--bg-panel)); }
+.method-card.featured .method-icon { width: 54px; height: 54px; }
+.method-card.featured .method-name { font-size: 1.45rem; }
+.method-card.featured .method-desc { font-size: .92rem; }
+.method-points { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .4rem; }
+.method-points span { font-size: .8rem; color: var(--accent-soft); border: 1px solid var(--accent-dim); border-radius: 999px; padding: .15rem .75rem; }
+.method-go { margin-top: .6rem; background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 6px; padding: .5rem 1.6rem; font-size: .95rem; }
+.more-title { font-family: 'Noto Serif TC', serif; font-size: 1rem; font-weight: 600; color: var(--text-dim); margin: 2.4rem 0 .2rem; letter-spacing: .06em; }
+.more-note { font-size: .8rem; color: var(--text-dim); margin: 0; }
+.method-grid.small { grid-template-columns: repeat(3, 1fr); gap: .7rem; margin-top: 1rem; }
+@media (max-width: 560px) { .method-grid.small { grid-template-columns: repeat(2, 1fr); } .method-points span { font-size: .74rem; } }
+.method-grid.small .method-card { padding: 1.1rem .8rem; gap: .4rem; }
+.method-grid.small .method-icon { width: 28px; height: 28px; }
+.method-grid.small .method-name { font-size: .95rem; }
+.method-grid.small .method-desc { font-size: .72rem; }
+.footer-links { margin: 0 0 .6rem; }
+.footer-links a { color: var(--accent-soft); text-decoration: none; }
+.footer-links a:hover { text-decoration: underline; }

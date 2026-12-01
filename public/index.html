@@ -11,7 +11,7 @@
 <body>
   <header class="site-header">
     <h1 class="site-title">星曆</h1>
-    <p class="site-subtitle">塔羅・紫微斗數・八字・占星・姓名學・面相 — 命理解讀與合盤分析</p>
+    <p class="site-subtitle">每一句解讀都有依據的 AI 塔羅 — 程式核對、命理師把關</p>
   </header>
 
   <main id="app">
@@ -23,12 +23,18 @@
         <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。紀錄只存在這台裝置的瀏覽器。</p>
         <div id="my-shares-list"></div>
       </details>
-      <div class="method-grid">
-        <button class="method-card" data-method="tarot">
+      <div class="method-hero">
+        <button class="method-card featured" data-method="tarot">
           <span class="method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="1.2" transform="rotate(-8 8.5 12.5)"/><rect x="9" y="4" width="11" height="16" rx="1.2"/></svg></span>
           <span class="method-name">塔羅牌</span>
           <span class="method-desc">抽牌問卜，窺看當下的訊息</span>
+          <span class="method-points"><span>伺服器鎖定牌面，不能換牌</span><span>AI 說錯牌義會被程式退回</span><span>需要時可申請命理師審閱</span></span>
+          <span class="method-go">開始占卜</span>
         </button>
+      </div>
+      <h3 class="more-title">更多趣味占卜</h3>
+      <p class="more-note">以下由 AI 生成解說，尚未加入程式核對，僅供娛樂參考。</p>
+      <div class="method-grid small">
         <button class="method-card" data-method="ziwei">
           <span class="method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
           <span class="method-name">紫微斗數</span>
@@ -361,7 +367,9 @@
 
   </main>
 
-  <footer class="site-footer">本站所有解讀內容皆由 AI 生成，僅供娛樂與自我探索參考，請勿作為醫療、法律、財務等專業決策之唯一依據。</footer>
+  <footer class="site-footer">
+    <p class="footer-links"><a href="/merchant.html">店家合作：讓客人占卜後推薦你的菜單 →</a></p>
+    本站所有解讀內容皆由 AI 生成，僅供娛樂與自我探索參考，請勿作為醫療、法律、財務等專業決策之唯一依據。</footer>
 
   <script src="data/tarot.js"></script>
   <script src="vendor/html2pdf.bundle.min.js" defer></script>
