@@ -155,7 +155,7 @@
         tile('改顯示基本牌義', fmt(t.fallback), '兩次皆未通過'),
         tile('安全回應', fmt(s.safety.crisis), `敏感提問提醒 ${fmt(s.safety.sensitive)} 次`),
         tile('API 呼叫', fmt(s.api.calls), `平均 ${s.api.calls ? (s.api.ms / s.api.calls / 1000).toFixed(1) : '—'} 秒・失敗 ${s.api.failures}`),
-        tile('審閱收入（模擬）', `NT$ ${fmt(s.payment.revenue)}`, `付款 ${fmt(s.payment.orders)} 筆・展示用，未實際收款`),
+        tile('平台收入（模擬）', `NT$ ${fmt(s.payment.revenue)}`, `命理師審閱與店家方案・付款 ${fmt(s.payment.orders)} 筆・展示用，未實際收款`),
         tile('報告分享', fmt(s.share['建立分享碼']), `服務者確認 ${fmt(s.share['服務者確認正式報告'])}・撤銷 ${fmt(s.share['消費者撤銷授權'])}`),
         tile('資料保存', s.storage && s.storage.mode === 'database' ? '已連線' : s.storage && s.storage.mode === 'error' ? '連線失敗' : '記憶體模式',
           s.storage && s.storage.mode === 'database' ? `PostgreSQL・啟動時載回 ${s.storage.loaded.merchants} 家店家、${s.storage.loaded.reports} 份報告` : s.storage && s.storage.mode === 'error' ? '請檢查 DATABASE_URL，目前資料重啟後會清除' : '未設定 DATABASE_URL，重啟後資料清除'),

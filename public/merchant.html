@@ -52,6 +52,15 @@
   tr.miss td input.f-price { border-color: var(--bad); }
   td.chk { width: 34px; }
   td.chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .plan-box { margin-top: 14px; border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px; background: rgba(179,146,95,.06); }
+  .plan-demo { font-size: .75rem; color: var(--warn); margin-bottom: 6px; }
+  .plan-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
+  .plan-price b { font-size: 1.3rem; color: var(--accent-soft); }
+  .plan-features { margin: 8px 0; padding-left: 1.2em; color: var(--dim); font-size: .85rem; }
+  .plan-methods { display: flex; gap: 8px; flex-wrap: wrap; }
+  .plan-methods button { padding: 6px 14px; font-size: .85rem; background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,.2); font-weight: 500; }
+  .plan-methods button.on { border-color: var(--accent); color: var(--accent-soft); background: rgba(179,146,95,.12); }
+  .plan-info { font-size: .85rem; color: var(--dim); margin-top: 4px; }
   .brand-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
   @media (max-width: 760px) { .brand-grid { grid-template-columns: 1fr; } }
   .logo-row { display: flex; gap: 14px; align-items: center; }
@@ -87,7 +96,13 @@
       <input id="new-email" type="email" autocomplete="email">
       <label for="new-pw">密碼（至少 8 個字元）</label>
       <input id="new-pw" type="password" autocomplete="new-password">
-      <div class="row"><button id="btn-create">註冊並建立店家</button></div>
+      <div class="plan-box">
+        <div class="plan-demo">展示版：模擬付款，不會實際扣款，也不收集任何付款資料</div>
+        <div class="plan-head"><span id="plan-name">店家聯名方案（月費）</span><span class="plan-price">NT$ <b id="plan-price">990</b> / 月</span></div>
+        <ul id="plan-features" class="plan-features"></ul>
+        <div class="plan-methods" id="plan-methods"></div>
+      </div>
+      <div class="row"><button id="btn-create">付款並建立店家</button></div>
       <div class="err" id="create-err"></div>
     </div>
     <div class="panel">
@@ -104,7 +119,7 @@
   <section id="shop" class="hidden">
     <div class="panel">
       <div class="shop-head">
-        <div><span class="shop-name" id="shop-name"></span> <span class="tip" id="shop-type"></span></div>
+        <div><span class="shop-name" id="shop-name"></span> <span class="tip" id="shop-type"></span><div class="plan-info" id="plan-info"></div></div>
         <button class="ghost small" id="btn-logout">登出</button>
       </div>
       <div id="key-box" class="key-box hidden"></div>
@@ -290,6 +305,8 @@
   function render() {
     $('shop-name').textContent = shop.name;
     $('shop-type').textContent = `${shop.type}・店家編號 ${shop.id}`;
+    const METHOD = { card: '信用卡', linepay: 'LINE Pay', transfer: '銀行轉帳' };
+    $('plan-info').textContent = shop.plan ? `${shop.plan.name}・已付款 NT$ ${shop.plan.amount}（${METHOD[shop.plan.method] || ''}，模擬）・有效至 ${new Date(shop.plan.expiresAt).toLocaleDateString('zh-TW')}` : '尚未訂閱店家方案';
     const url = `${location.origin}/?shop=${encodeURIComponent(shop.id)}`;
     $('shop-url').value = url;
     $('btn-preview').href = url;
@@ -316,7 +333,7 @@
     brand = { logo: shop.logo || null, color: shop.color || '#b3925f' };
     $('style-note').value = shop.styleNote || '';
     renderBrand();
-    if (fresh) $('key-box').innerHTML = `店家帳號建立完成，之後用 <b>${esc(user.email)}</b> 和密碼就能在任何裝置登入。先上傳菜單照片，或在下方新增品項。`;
+    if (fresh) $('key-box').innerHTML = `付款完成（模擬），店家方案已開通。之後用 <b>${esc(user.email)}</b> 和密碼就能在任何裝置登入。先上傳菜單照片，或在下方新增品項。`;
     render();
   }
   async function auth(url, body) {
@@ -329,9 +346,25 @@
   $('btn-create').addEventListener('click', async () => {
     $('create-err').textContent = '';
     try {
-      const r = await auth('/api/auth/register', { role: 'merchant', shopName: $('new-name').value, shopType: $('new-type').value, name: $('new-name').value, email: $('new-email').value, password: $('new-pw').value });
+      if (!payMethod) throw new Error('請選擇付款方式');
+      $('btn-create').disabled = true; $('btn-create').textContent = '付款處理中…';
+      await new Promise((ok) => setTimeout(ok, 900));
+      const r = await auth('/api/auth/register', { payment: { method: payMethod }, role: 'merchant', shopName: $('new-name').value, shopType: $('new-type').value, name: $('new-name').value, email: $('new-email').value, password: $('new-pw').value });
       await enter(r.token, r.user, true);
     } catch (e) { $('create-err').textContent = e.message; }
+    $('btn-create').disabled = false; $('btn-create').textContent = '付款並建立店家';
+  });
+  // 店家方案與模擬付款
+  let payMethod = null;
+  fetch('/api/merchant-plan').then((r) => r.json()).then((p) => {
+    $('plan-name').textContent = p.name; $('plan-price').textContent = p.price;
+    $('plan-features').innerHTML = p.features.map((f) => `<li>${esc(f)}</li>`).join('');
+    $('plan-methods').innerHTML = p.methods.map((m) => `<button type="button" data-m="${m.key}">${esc(m.label)}</button>`).join('');
+  }).catch(() => {});
+  $('plan-methods').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]'); if (!b) return;
+    payMethod = b.dataset.m;
+    $('plan-methods').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   });
   $('btn-login').addEventListener('click', async () => {
     $('login-err').textContent = '';

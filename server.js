@@ -224,16 +224,29 @@ app.post('/api/pro/review', requirePro, (req, res) => {
 // ---------------------------------------------------------------------------
 // 帳號：消費者可用訪客模式或登入；店家、命理師以帳號登入
 // ---------------------------------------------------------------------------
+const MERCHANT_PLAN = {
+  name: '店家聯名方案（月費）',
+  price: Number(process.env.MERCHANT_PRICE) || 990,
+  features: ['店家後台與專屬聯名網址', '上傳菜單照片自動帶入品項', 'Logo 自動取色與品牌設定', 'AI 推薦品項並由程式核對菜單'],
+  methods: [{ key: 'card', label: '信用卡' }, { key: 'linepay', label: 'LINE Pay' }, { key: 'transfer', label: '銀行轉帳' }],
+};
+app.get('/api/merchant-plan', (req, res) => res.json(MERCHANT_PLAN));
 app.post('/api/auth/register', rateLimit, (req, res) => {
   const { role } = req.body || {};
   if (role === 'pro' && !codeMatches(req.body.inviteCode)) return res.status(403).json({ error: '命理師註冊需要平台提供的邀請碼' });
   if (role === 'merchant' && !String(req.body.shopName || '').trim()) return res.status(400).json({ error: '請輸入店名' });
+  // 店家方案需付費（展示版為模擬付款，不串接金流、不收集付款資料）
+  if (role === 'merchant' && !MERCHANT_PLAN.methods.some((m) => m.key === (req.body.payment && req.body.payment.method))) return res.status(402).json({ error: '請先選擇付款方式完成店家方案付款' });
   const r = accounts.register(req.body || {});
   if (r.error) return res.status(400).json({ error: r.error });
   if (role === 'merchant') {
     const shop = merchants.create({ name: req.body.shopName, type: req.body.shopType });
     if (shop.error) return res.status(400).json({ error: shop.error });
     accounts.setMerchant(r.user, shop.id);
+    const m = merchants.get(shop.id);
+    const now = new Date();
+    merchants.setPlan(m, { name: MERCHANT_PLAN.name, amount: MERCHANT_PLAN.price, method: req.body.payment.method, orderId: `MS${now.toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomInt(100000, 999999)}`, paidAt: now.toISOString(), expiresAt: new Date(now.getTime() + 30 * 86400000).toISOString(), mock: true });
+    metrics.payment(MERCHANT_PLAN.price);
     metrics.merchant('建立店家');
   }
   res.json({ token: r.token, user: accounts.publicUser(r.user) });
@@ -302,18 +315,13 @@ function requireMerchant(req, res, next) {
   req.merchant = m;
   next();
 }
-app.post('/api/merchants', rateLimit, (req, res) => {
-  const r = merchants.create(req.body || {});
-  if (r.error) return res.status(400).json({ error: r.error });
-  metrics.merchant('建立店家');
-  res.json(r);
-});
+app.post('/api/merchants', (req, res) => res.status(410).json({ error: '請從店家後台註冊並完成店家方案付款' }));
 app.get('/api/merchants/:id/public', (req, res) => {
   const m = merchants.get(req.params.id);
   if (!m) return res.status(404).json({ error: '找不到這家店' });
   res.json(merchants.publicInfo(m));
 });
-app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), styleNote: req.merchant.styleNote || '', products: req.merchant.products, types: merchants.TYPES }));
+app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), styleNote: req.merchant.styleNote || '', plan: req.merchant.plan || null, products: req.merchant.products, types: merchants.TYPES }));
 app.put('/api/merchants/:id/brand', requireMerchant, (req, res) => {
   const r = merchants.setBrand(req.merchant, req.body || {});
   if (r.error) return res.status(400).json({ error: r.error });
