@@ -815,5 +815,24 @@ mark.foreign { background: rgba(255, 90, 90, 0.35); color: inherit; padding: 0 2
 .collab-cta:hover { filter: brightness(1.05); transform: translateY(-1px); }
 body.collab .drink-card { border-color: var(--shop); border-width: 1px; }
 body.collab .drink-brand, body.collab .drink-price { color: color-mix(in srgb, var(--shop) 65%, #ffffff); }
-body.collab #btn-drink { border-color: var(--shop); color: color-mix(in srgb, var(--shop) 60%, #ffffff); }
 @media (max-width: 560px) { .collab-badge { width: 64px; height: 64px; border-radius: 16px; } .collab-title { font-size: 1.35rem; } }
+
+/* 聯名：抽牌頁、結果頁上方識別條 */
+.collab-strip { display: flex; align-items: center; gap: 10px; margin: 0 0 1.2rem; padding: 10px 14px; border-radius: 12px; background: radial-gradient(120% 200% at 0% 0%, color-mix(in srgb, var(--shop) 16%, transparent), transparent 60%), var(--bg-panel); border: 1px solid color-mix(in srgb, var(--shop) 30%, var(--border-strong)); border-left: 4px solid var(--shop); }
+.cs-badge { width: 38px; height: 38px; flex: none; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 20px; }
+.cs-badge img { max-width: 86%; max-height: 86%; object-fit: contain; }
+.cs-badge.star { background: #14161c; border: 1px solid var(--accent-dim); color: #e8d6b0; font-family: 'Noto Serif TC', serif; font-weight: 700; font-size: .72rem; letter-spacing: .08em; }
+.cs-badge.lg { width: 52px; height: 52px; border-radius: 13px; }
+.cs-x { color: var(--text-dim); font-size: 1rem; }
+.cs-text { margin-left: 6px; font-size: .9rem; color: var(--text-main); line-height: 1.4; }
+.cs-text b { color: color-mix(in srgb, var(--shop) 45%, #ffffff); font-weight: 600; }
+.cs-text small { display: block; color: var(--text-dim); font-size: .78rem; }
+/* 聯名：結果頁的推薦區 */
+body.collab #drink-box { margin: 1.4rem 0; padding: 18px 18px 16px; border-radius: 14px; background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--shop) 14%, transparent), transparent 60%), var(--bg-panel); border: 1px solid color-mix(in srgb, var(--shop) 35%, var(--border-strong)); border-top: 4px solid var(--shop); }
+.collab-drink-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.cdh-title { font-family: 'Noto Serif TC', serif; font-size: 1.2rem; font-weight: 700; color: #f3ead8; }
+.cdh-sub { font-size: .82rem; color: var(--text-dim); margin-top: 2px; }
+body.collab #btn-drink { width: 100%; background: var(--shop); color: var(--on-shop); border: none; font-weight: 700; padding: .8rem; border-radius: 10px; }
+body.collab #btn-drink:disabled { opacity: .55; }
+body.collab .drink-card { background: var(--bg); }
+@media (max-width: 560px) { .cs-text small { display: none; } }

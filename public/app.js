@@ -1059,6 +1059,26 @@
       const sel = document.getElementById('view-select');
       sel.insertBefore(hero, sel.firstChild);
       hero.querySelector('.collab-cta').addEventListener('click', () => document.querySelector('.method-card[data-method="tarot"]').click());
+      // 點進去的抽牌頁、結果頁：上方聯名識別條
+      const item = info.type === '餐廳' ? '餐點' : '品項';
+      const mini = info.logo ? `<img src="${esc(info.logo)}" alt="">` : `<span>${esc(icon)}</span>`;
+      ['view-tarot', 'view-result'].forEach((vid) => {
+        const strip = document.createElement('div');
+        strip.className = 'collab-strip';
+        strip.innerHTML = `<span class="cs-badge">${mini}</span><span class="cs-x">×</span><span class="cs-badge star">星曆</span>
+          <span class="cs-text"><b>${esc(info.name)} × 星曆</b>　聯名占卜<small>${vid === 'view-tarot' ? `抽完牌，推薦你一項今日幸運${item}` : `看完解讀，往下看你的今日幸運${item}`}</small></span>`;
+        const back = document.querySelector(`#${vid} .back-btn`);
+        back.insertAdjacentElement('afterend', strip);
+      });
+      document.getElementById('tarot-question').placeholder = `例如：今天適合做什麼？最近工作順利嗎？（占卜完會推薦 ${info.name} 的幸運${item}）`;
+      // 結果頁：推薦區移到解讀正下方，加上店家標題
+      const dbox = document.getElementById('drink-box');
+      document.getElementById('reading-output').insertAdjacentElement('afterend', dbox);
+      const head = document.createElement('div');
+      head.className = 'collab-drink-head';
+      head.innerHTML = `<span class="cs-badge lg">${mini}</span><div><div class="cdh-title">${esc(info.name)} 今日幸運${item}</div><div class="cdh-sub">依你抽到的牌，從 ${esc(info.name)} 的菜單挑一項給你；品名與價格經程式核對菜單</div></div>`;
+      dbox.insertBefore(head, dbox.firstChild);
+      document.getElementById('btn-drink').textContent = `看看我的今日幸運${item}`;
     }).catch(() => {});
   }
 
@@ -1077,7 +1097,7 @@
       const rejected = (d.rejected || []).filter((e) => e.length)
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次推薦被退回：${errs.map(esc).join('；')}</p>`).join('');
       out.innerHTML = `<div class="drink-card">
-          <div class="drink-brand">${d.merchant && shop && shop.logo ? `<img class="shop-logo sm" src="${esc(shop.logo)}" alt="">` : ''}${esc(d.brand)}・今日幸運${d.merchant ? '品項' : '飲品'}</div>
+          <div class="drink-brand">${d.merchant && shop && shop.logo ? `<img class="shop-logo sm" src="${esc(shop.logo)}" alt="">` : ''}${esc(d.brand)}・今日幸運${d.merchant ? (shop && shop.type === '餐廳' ? '餐點' : '品項') : '飲品'}</div>
           <div class="drink-name">${esc(d.product.name)}</div>
           <div class="drink-price">NT$ ${esc(d.product.price)}</div>
           <p class="drink-reason">${inlineMd(d.reason)}</p>
