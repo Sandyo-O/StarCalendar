@@ -103,7 +103,7 @@
     document.getElementById('tarot-deck').innerHTML = '';
     document.getElementById('tarot-deck').classList.remove('done');
     document.getElementById('tarot-stage').classList.add('hidden');
-    document.getElementById('btn-draw').textContent = '抽牌';
+    document.getElementById('btn-draw').textContent = document.body.classList.contains('collab') ? '開始抽牌' : '抽牌';
     document.getElementById('btn-tarot-interpret').classList.add('hidden');
   }
 
