@@ -739,8 +739,9 @@
     account = a;
     try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch (_) { /* 略過 */ }
     const btn = document.getElementById('btn-account');
-    btn.textContent = a ? '登出' : '登入／註冊';
+    btn.textContent = a ? '登出' : '註冊';
     btn.classList.toggle('on', !!a);
+    document.getElementById('btn-login-top').classList.toggle('hidden', !!a);
     document.getElementById('account-state').textContent = a ? `👤 ${a.user.name}` : '訪客模式';
     document.getElementById('guest-hint').classList.toggle('hidden', !!a);
     if (!a) { document.getElementById('my-history').classList.add('hidden'); }
@@ -843,12 +844,13 @@
     } catch (e) { err.textContent = e.message; }
   });
   document.getElementById('btn-account').addEventListener('click', () => {
-    if (!account) { setTab('login'); openAuth(); return; }
+    if (!account) { setTab('register'); openAuth(); return; }
     fetch('/api/auth/logout', { method: 'POST', headers: authHeader() }).catch(() => {});
     setAccount(null);
     storeMyShares([]); // 審閱申請已存在帳號，登出後不留在這台裝置
     renderMyShares();
   });
+  document.getElementById('btn-login-top').addEventListener('click', () => { setTab('login'); openAuth(); });
   document.getElementById('btn-guest-login').addEventListener('click', () => { setTab('login'); openAuth(); });
   setAccount(account);
   refreshAccount();
