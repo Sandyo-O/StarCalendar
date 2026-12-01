@@ -1036,10 +1036,22 @@
       shop = info;
       const icon = info.type === '餐廳' ? '🍽️' : info.type === '咖啡廳' ? '☕' : info.type === '甜點店' ? '🍰' : '🧋';
       document.getElementById('btn-drink').textContent = `${icon} 推薦「${info.name}」今日幸運品項`;
+      // 套用店家品牌：主色與 Logo
+      if (info.color && /^#[0-9a-fA-F]{6}$/.test(info.color)) {
+        const n = parseInt(info.color.slice(1), 16); const r = n >> 16; const g = (n >> 8) & 255; const bl = n & 255;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
+        const root = document.documentElement.style;
+        root.setProperty('--accent', info.color);
+        root.setProperty('--accent-soft', `color-mix(in srgb, ${info.color} 70%, #ffffff)`);
+        root.setProperty('--accent-dim', `rgba(${r}, ${g}, ${bl}, 0.4)`);
+        root.setProperty('--on-accent', lum > 0.6 ? '#1a1712' : '#ffffff');
+        document.body.classList.add('shop-themed');
+      }
       const bar = document.createElement('div');
       bar.className = 'shop-bar';
-      bar.textContent = `${icon} ${info.name} × 星曆：占卜完可以看今天的幸運品項`;
+      bar.innerHTML = `${info.logo ? `<img class="shop-logo" src="${esc(info.logo)}" alt="">` : esc(icon)}<span><strong>${esc(info.name)}</strong> × 星曆：占卜完可以看今天的幸運品項</span>`;
       document.body.prepend(bar);
+      document.body.classList.add('has-shop-bar');
     }).catch(() => {});
   }
 
@@ -1058,7 +1070,7 @@
       const rejected = (d.rejected || []).filter((e) => e.length)
         .map((errs, i) => `<p class="rejected">第 ${i + 1} 次推薦被退回：${errs.map(esc).join('；')}</p>`).join('');
       out.innerHTML = `<div class="drink-card">
-          <div class="drink-brand">${esc(d.brand)}・今日幸運${d.merchant ? '品項' : '飲品'}</div>
+          <div class="drink-brand">${d.merchant && shop && shop.logo ? `<img class="shop-logo sm" src="${esc(shop.logo)}" alt="">` : ''}${esc(d.brand)}・今日幸運${d.merchant ? '品項' : '飲品'}</div>
           <div class="drink-name">${esc(d.product.name)}</div>
           <div class="drink-price">NT$ ${esc(d.product.price)}</div>
           <p class="drink-reason">${inlineMd(d.reason)}</p>

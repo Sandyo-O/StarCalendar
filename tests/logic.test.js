@@ -244,3 +244,14 @@ test('帳號：三種角色分開、密碼雜湊、錯誤密碼與重複註冊�
   accounts.logout(ok.token);
   assert.equal(accounts.fromRequest(req), null);
 });
+
+test('店家品牌：Logo 與顏色格式驗證，風格描述加入推薦提示', () => {
+  const merchants = require('../lib/merchants');
+  const { id, key } = merchants.create({ name: '品牌測試', type: '飲料店' });
+  const m = merchants.auth(id, key);
+  assert.match(merchants.setBrand(m, { logo: 'javascript:alert(1)' }).error, /Logo/);
+  assert.match(merchants.setBrand(m, { color: 'red' }).error, /顏色/);
+  assert.ok(merchants.setBrand(m, { logo: 'data:image/png;base64,iVBORw0KGgo=', color: '#2e7d4f', styleNote: '花蓮在地、文青' }).ok);
+  assert.equal(merchants.publicInfo(m).color, '#2e7d4f');
+  assert.equal(merchants.catalog(m).styleNote, '花蓮在地、文青');
+});

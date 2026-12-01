@@ -313,7 +313,12 @@ app.get('/api/merchants/:id/public', (req, res) => {
   if (!m) return res.status(404).json({ error: '找不到這家店' });
   res.json(merchants.publicInfo(m));
 });
-app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), products: req.merchant.products, types: merchants.TYPES }));
+app.post('/api/merchants/:id/login', requireMerchant, (req, res) => res.json({ ...merchants.publicInfo(req.merchant), styleNote: req.merchant.styleNote || '', products: req.merchant.products, types: merchants.TYPES }));
+app.put('/api/merchants/:id/brand', requireMerchant, (req, res) => {
+  const r = merchants.setBrand(req.merchant, req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  res.json({ ...merchants.publicInfo(req.merchant), styleNote: req.merchant.styleNote || '' });
+});
 // 上傳菜單照片：AI 辨識品項與價格並建議屬性，只回傳給店家確認，不直接上架
 app.post('/api/merchants/:id/menu-photo', rateLimit, requireMerchant, upload.single('photo'), async (req, res) => {
   try {
