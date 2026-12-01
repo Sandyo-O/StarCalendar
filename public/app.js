@@ -739,8 +739,9 @@
     account = a;
     try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch (_) { /* 略過 */ }
     const btn = document.getElementById('btn-account');
-    btn.textContent = a ? `${a.user.name}・登出` : '訪客模式・登入';
+    btn.textContent = a ? '登出' : '登入／註冊';
     btn.classList.toggle('on', !!a);
+    document.getElementById('account-state').textContent = a ? `👤 ${a.user.name}` : '訪客模式';
     document.getElementById('guest-hint').classList.toggle('hidden', !!a);
     if (!a) { document.getElementById('my-history').classList.add('hidden'); }
   }
@@ -800,7 +801,12 @@
   // 登入視窗
   let authTab = 'login';
   const authModal = document.getElementById('auth-modal');
-  function openAuth() {
+  const ENTRY_KEY = 'starpath-entry-chosen';
+  function markChosen() { try { localStorage.setItem(ENTRY_KEY, '1'); } catch (_) { /* 略過 */ } }
+  function openAuth(welcome = false) {
+    document.getElementById('auth-welcome').classList.toggle('hidden', !welcome);
+    document.getElementById('auth-guest').textContent = welcome ? '先以訪客身分使用' : '以訪客身分繼續';
+    if (welcome) document.getElementById('auth-title').textContent = '歡迎來到星曆';
     document.getElementById('auth-err').textContent = '';
     authModal.classList.remove('hidden');
     document.getElementById('auth-email').focus();
@@ -815,8 +821,8 @@
     document.getElementById('auth-submit').textContent = t === 'register' ? '註冊' : '登入';
   }
   document.querySelectorAll('.auth-tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
-  document.getElementById('auth-guest').addEventListener('click', () => authModal.classList.add('hidden'));
-  authModal.addEventListener('click', (e) => { if (e.target === authModal) authModal.classList.add('hidden'); });
+  document.getElementById('auth-guest').addEventListener('click', () => { markChosen(); authModal.classList.add('hidden'); });
+  authModal.addEventListener('click', (e) => { if (e.target === authModal) { markChosen(); authModal.classList.add('hidden'); } });
   document.getElementById('auth-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('auth-submit').click(); });
   document.getElementById('auth-submit').addEventListener('click', async () => {
     const err = document.getElementById('auth-err');
@@ -828,6 +834,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '登入失敗');
       setAccount({ token: data.token, user: data.user });
+      markChosen();
       authModal.classList.add('hidden');
       document.getElementById('auth-pw').value = '';
       // 這次已完成的解讀也存進帳號
@@ -845,6 +852,10 @@
   document.getElementById('btn-guest-login').addEventListener('click', () => { setTab('login'); openAuth(); });
   setAccount(account);
   refreshAccount();
+  // 第一次進站：讓使用者選擇登入或訪客模式（店家專屬網址不打擾）
+  let chosen = false;
+  try { chosen = !!localStorage.getItem(ENTRY_KEY); } catch (_) { chosen = true; }
+  if (!account && !chosen && !new URLSearchParams(location.search).get('shop')) { setTab('login'); openAuth(true); }
 
   // ---------- 雙端流程：申請命理師審閱／分享碼 ----------
   let trackers = [];

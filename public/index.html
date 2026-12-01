@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="account-bar"><button type="button" id="btn-account" class="account-btn">訪客模式・登入</button></div>
+    <div class="account-bar"><span id="account-state" class="account-state">訪客模式</span><button type="button" id="btn-account" class="account-btn">登入／註冊</button></div>
     <h1 class="site-title">星曆</h1>
     <p class="site-subtitle">每一句解讀都有依據的 AI 塔羅 — 程式核對、命理師把關</p>
   </header>
@@ -20,8 +20,9 @@
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
       <div id="guest-hint" class="guest-hint">
-        <span>目前為<strong>訪客模式</strong>：不用註冊就能占卜，紀錄只存在這台裝置。登入後，占卜紀錄與審閱申請可在任何裝置查看。</span>
-        <button type="button" class="advice-apply" id="btn-guest-login">登入／註冊</button>
+        <div class="guest-text"><div class="guest-title">你目前是<strong>訪客</strong></div>
+          <div>不用註冊也能占卜，但紀錄只存在這台裝置。<b>登入</b>後，占卜紀錄與命理師審閱報告會保存在帳號，換手機、換電腦都看得到。</div></div>
+        <button type="button" class="btn-primary guest-login" id="btn-guest-login">登入／註冊</button>
       </div>
       <details id="my-history" class="my-shares hidden">
         <summary>📜 我的占卜紀錄（<span id="my-history-count">0</span>）</summary>
@@ -388,6 +389,7 @@
   <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <div class="modal-box">
       <h3 id="auth-title">登入星曆</h3>
+      <p id="auth-welcome" class="auth-welcome hidden">要登入，還是先以訪客身分使用？登入後占卜紀錄與審閱報告會保存在帳號，跨裝置都看得到；訪客不用註冊，紀錄只存在這台裝置。</p>
       <div class="auth-tabs"><button type="button" class="auth-tab active" data-tab="login">登入</button><button type="button" class="auth-tab" data-tab="register">註冊</button></div>
       <div id="auth-name-row" class="hidden"><label class="auth-label" for="auth-name">暱稱</label><input id="auth-name" maxlength="30" class="auth-input"></div>
       <label class="auth-label" for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="username" class="auth-input">
