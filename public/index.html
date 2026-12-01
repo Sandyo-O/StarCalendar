@@ -10,12 +10,38 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="account-bar"><span id="account-state" class="account-state">訪客模式</span><button type="button" id="btn-login-top" class="account-btn ghost">登入</button><button type="button" id="btn-account" class="account-btn">註冊</button></div>
+    <div class="account-bar"><span id="account-state" class="account-state">訪客模式</span>
+      <button type="button" id="btn-guest-shares" class="account-link hidden">📂 我的審閱申請</button>
+      <button type="button" id="btn-login-top" class="account-btn ghost">登入</button><button type="button" id="btn-account" class="account-btn">註冊</button>
+      <div id="avatar-wrap" class="avatar-wrap hidden">
+        <button type="button" id="btn-avatar" class="avatar-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="avatar-initial"></span><span id="avatar-name"></span><span class="caret">▾</span></button>
+        <div id="account-menu" class="account-menu hidden" role="menu">
+          <button type="button" role="menuitem" data-go="my-history">📜 我的占卜紀錄<span class="menu-count" id="menu-history-count">0</span></button>
+          <button type="button" role="menuitem" data-go="my-shares">📂 我的審閱申請<span class="menu-count" id="menu-shares-count">0</span></button>
+          <button type="button" role="menuitem" id="btn-logout" class="menu-logout">登出</button>
+        </div>
+      </div></div>
     <h1 class="site-title">星曆</h1>
     <p class="site-subtitle">每一句解讀都有依據的 AI 塔羅 — 程式核對、命理師把關</p>
   </header>
 
   <main id="app">
+
+    <!-- 我的紀錄（從右上角頭像選單進入） -->
+    <section id="view-me" class="view">
+      <button class="back-btn">← 回首頁</button>
+      <h2 class="view-title" id="me-title">我的紀錄</h2>
+      <details id="my-history" class="my-shares hidden" open>
+        <summary>📜 我的占卜紀錄（<span id="my-history-count">0</span>）</summary>
+        <p class="my-shares-hint">登入帳號後的解讀會自動保存，在任何裝置登入都看得到。</p>
+        <div id="my-history-list"></div>
+      </details>
+      <details id="my-shares" class="my-shares" open>
+        <summary>📂 我的審閱申請與分享（<span id="my-shares-count">0</span>）</summary>
+        <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。未登入時紀錄只存在這台裝置；登入後會同步到帳號。</p>
+        <div id="my-shares-list"></div>
+      </details>
+    </section>
 
     <!-- 選擇算命方式 -->
     <section id="view-select" class="view active">
@@ -24,16 +50,6 @@
           <div>不用註冊也能占卜，但紀錄只存在這台裝置。<b>登入</b>後，占卜紀錄與命理師審閱報告會保存在帳號，換手機、換電腦都看得到。</div></div>
         <button type="button" class="btn-primary guest-login" id="btn-guest-login">登入／註冊</button>
       </div>
-      <details id="my-history" class="my-shares hidden">
-        <summary>📜 我的占卜紀錄（<span id="my-history-count">0</span>）</summary>
-        <p class="my-shares-hint">登入帳號後的解讀會自動保存，在任何裝置登入都看得到。</p>
-        <div id="my-history-list"></div>
-      </details>
-      <details id="my-shares" class="my-shares hidden">
-        <summary>📂 我的審閱申請與分享（<span id="my-shares-count">0</span>）</summary>
-        <p class="my-shares-hint">查看審閱進度、取消申請或撤銷授權、閱讀命理師確認的正式報告。未登入時紀錄只存在這台裝置；登入後會同步到帳號。</p>
-        <div id="my-shares-list"></div>
-      </details>
       <div class="method-hero">
         <button class="method-card featured" data-method="tarot">
           <span class="method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="1.2" transform="rotate(-8 8.5 12.5)"/><rect x="9" y="4" width="11" height="16" rx="1.2"/></svg></span>

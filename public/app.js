@@ -28,7 +28,7 @@
   function showView(id) {
     Object.values(views).forEach((v) => v.classList.remove('active'));
     views[id].classList.add('active');
-    if (id === 'view-select') { renderMyShares(); if (myHistoryDirty) refreshAccount(); }
+    if (id === 'view-me') { renderMyShares(); refreshAccount(); }
     // 選完算命方式後，把風格選擇放到該頁表單的最上方
     const firstForm = views[id].querySelector('.form-block');
     const picker = document.querySelector('.style-picker');
@@ -687,9 +687,10 @@
     const list = loadMyShares();
     const box = document.getElementById('my-shares');
     document.getElementById('my-shares-count').textContent = list.length;
-    box.classList.toggle('hidden', !list.length);
-    if (!list.length) return;
+    const mc = document.getElementById('menu-shares-count'); if (mc) mc.textContent = list.length;
+    const gs = document.getElementById('btn-guest-shares'); if (gs) { gs.textContent = `📂 我的審閱申請（${list.length}）`; gs.classList.toggle('hidden', !!account || !list.length); }
     const el = document.getElementById('my-shares-list');
+    if (!list.length) { el.innerHTML = '<p class="my-shares-hint">還沒有審閱申請。在解讀結果頁按「申請命理師審閱」後，進度會顯示在這裡。</p>'; return; }
     el.innerHTML = list.map((x, i) => `<div class="my-share" data-i="${i}">
         <div class="my-share-head"><strong>${esc(METHOD_NAME[x.method] || '解讀報告')}</strong>　${esc(x.question || '（未填寫問題）')}</div>
         <div class="my-share-meta">${x.mode === 'platform' ? '平台命理師審閱' : `分享碼 ${esc(x.code)}`}・建立於 ${esc(new Date(x.createdAt).toLocaleString('zh-TW', { hour12: false }))}</div>
@@ -739,10 +740,17 @@
     account = a;
     try { a ? localStorage.setItem(AUTH_KEY, JSON.stringify(a)) : localStorage.removeItem(AUTH_KEY); } catch (_) { /* 略過 */ }
     const btn = document.getElementById('btn-account');
-    btn.textContent = a ? '登出' : '註冊';
-    btn.classList.toggle('on', !!a);
+    btn.classList.toggle('hidden', !!a);
     document.getElementById('btn-login-top').classList.toggle('hidden', !!a);
-    document.getElementById('account-state').textContent = a ? `👤 ${a.user.name}` : '訪客模式';
+    document.getElementById('account-state').classList.toggle('hidden', !!a);
+    document.getElementById('avatar-wrap').classList.toggle('hidden', !a);
+    document.getElementById('account-menu').classList.add('hidden');
+    if (a) {
+      document.getElementById('avatar-initial').textContent = (a.user.name || a.user.email || '?').trim().charAt(0).toUpperCase();
+      document.getElementById('avatar-name').textContent = a.user.name;
+    }
+    const gs = document.getElementById('btn-guest-shares');
+    if (gs) gs.classList.toggle('hidden', !!a || !loadMyShares().length);
     document.getElementById('guest-hint').classList.toggle('hidden', !!a);
     if (!a) { document.getElementById('my-history').classList.add('hidden'); }
   }
@@ -766,9 +774,8 @@
     renderHistory(me.history || []);
   }
   function renderHistory(list) {
-    const box = document.getElementById('my-history');
-    box.classList.toggle('hidden', !account);
     document.getElementById('my-history-count').textContent = list.length;
+    document.getElementById('menu-history-count').textContent = list.length;
     const el = document.getElementById('my-history-list');
     if (!list.length) { el.innerHTML = '<p class="my-shares-hint">還沒有紀錄。登入狀態下完成的占卜會自動保存在這裡。</p>'; return; }
     el.innerHTML = list.map((h) => `<div class="history-item" data-id="${esc(h.id)}">
@@ -843,12 +850,30 @@
       else refreshAccount();
     } catch (e) { err.textContent = e.message; }
   });
-  document.getElementById('btn-account').addEventListener('click', () => {
-    if (!account) { setTab('register'); openAuth(); return; }
+  document.getElementById('btn-account').addEventListener('click', () => { setTab('register'); openAuth(); });
+  // 頭像選單：我的占卜紀錄、我的審閱申請、登出
+  const menu = document.getElementById('account-menu');
+  document.getElementById('btn-avatar').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.classList.toggle('hidden');
+    document.getElementById('btn-avatar').setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#avatar-wrap')) menu.classList.add('hidden'); });
+  function goMine(target) {
+    menu.classList.add('hidden');
+    document.getElementById('me-title').textContent = target === 'my-history' ? '我的占卜紀錄' : '我的審閱申請';
+    document.getElementById('my-history').classList.toggle('hidden', target !== 'my-history' || !account);
+    document.getElementById('my-shares').classList.toggle('hidden', target !== 'my-shares');
+    showView('view-me');
+  }
+  menu.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goMine(b.dataset.go)));
+  document.getElementById('btn-guest-shares').addEventListener('click', () => goMine('my-shares'));
+  document.getElementById('btn-logout').addEventListener('click', () => {
     fetch('/api/auth/logout', { method: 'POST', headers: authHeader() }).catch(() => {});
     setAccount(null);
     storeMyShares([]); // 審閱申請已存在帳號，登出後不留在這台裝置
     renderMyShares();
+    showView('view-select');
   });
   document.getElementById('btn-login-top').addEventListener('click', () => { setTab('login'); openAuth(); });
   document.getElementById('btn-guest-login').addEventListener('click', () => { setTab('login'); openAuth(); });
