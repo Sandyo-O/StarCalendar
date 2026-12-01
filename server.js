@@ -3,8 +3,6 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 
-const { computeBaZi } = require('./lib/bazi');
-const { computeZiWei } = require('./lib/ziwei');
 const crypto = require('crypto');
 const metrics = require('./lib/metrics');
 const askGemini = metrics.track(require('./lib/gemini').askGemini);
@@ -51,47 +49,6 @@ function rateLimit(req, res, next) {
   next();
 }
 
-function formatOffset(offsetMinutes) {
-  if (!offsetMinutes) return '0 分鐘';
-  return `${offsetMinutes > 0 ? '+' : ''}${offsetMinutes} 分鐘`;
-}
-
-function baziPromptBlock(label, gender, data) {
-  const genderLabel = gender === 'male' ? '男性' : '女性';
-  return `【${label}】（${genderLabel}）
-出生：國曆 ${data.solarDate}（農曆 ${data.lunarDate}），生肖${data.shengxiao}，星座${data.xingzuo}
-${data.timeKnown ? '' : '（未提供確切時辰，時柱僅供參考）'}${data.birthPlace ? `（已依出生地「${data.birthPlace}」校正真太陽時 ${formatOffset(data.offsetMinutes)}）` : ''}
-四柱：年柱 ${data.pillars.year}（五行${data.wuxing.year}，十神${data.shishen.year}）／月柱 ${data.pillars.month}（五行${data.wuxing.month}，十神${data.shishen.month}）／日柱 ${data.pillars.day}（五行${data.wuxing.day}，日主天干${data.dayMaster}）／時柱 ${data.pillars.time || '未知'}（五行${data.wuxing.time || '未知'}${data.shishen.time ? `，十神${data.shishen.time}` : ''}）`;
-}
-
-function ziweiPromptBlock(label, gender, data) {
-  const genderLabel = gender === 'male' ? '男性' : '女性';
-  return `【${label}】（${genderLabel}）
-出生：國曆 ${data.solarDate}，農曆 ${data.lunarDate}
-${data.timeKnown ? '' : '（未提供確切時辰，本盤以中午12點暫代排出，僅供參考）'}${data.birthPlace ? `（已依出生地「${data.birthPlace}」校正真太陽時 ${formatOffset(data.offsetMinutes)}）` : ''}
-西洋星座：${data.sign}　生肖：${data.zodiac}　五行局：${data.fiveElementsClass}　命宮主星：${data.soul}　身宮主星：${data.body}
-十二宮：
-${fmtPalaces(data.palaces)}`;
-}
-
-function fmtDaYun(list) {
-  if (!list || !list.length) return '（無大運資料）';
-  return list
-    .slice(0, 6)
-    .map((d) => `${d.startAge}-${d.endAge}歲（${d.startYear}-${d.endYear}）：${d.ganZhi}`)
-    .join('\n');
-}
-
-function fmtPalaces(palaces) {
-  return palaces
-    .map((p) => {
-      const stars = [...p.majorStars, ...p.minorStars].join('、') || '（空宮，無主星）';
-      const body = p.isBodyPalace ? '（身宮）' : '';
-      const decadal = p.decadalRange ? `　大限：${p.decadalRange[0]}-${p.decadalRange[1]}歲` : '';
-      return `${p.name}${body}〔${p.stem}${p.branch}〕：${stars}${decadal}`;
-    })
-    .join('\n');
-}
 
 // ---------------------------------------------------------------------------
 // /api/tarot/drink — 品牌互動行銷示範：依抽到的牌推薦「星曆茶飲」商品（品牌為虛構）
@@ -400,6 +357,15 @@ app.post('/api/tarot/compare', rateLimit, async (req, res) => {
 // ---------------------------------------------------------------------------
 // /api/reading — 塔羅、紫微、八字、星座、姓名學（皆為 JSON 請求）
 // ---------------------------------------------------------------------------
+// 太陽星座：依國曆月日判斷（不需要農曆換算）
+function zodiacSign(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return null;
+  const md = Number(m[2]) * 100 + Number(m[3]);
+  const signs = [[120, '摩羯座'], [219, '水瓶座'], [321, '雙魚座'], [420, '牡羊座'], [521, '金牛座'], [622, '雙子座'], [723, '巨蟹座'], [823, '獅子座'], [923, '處女座'], [1024, '天秤座'], [1123, '天蠍座'], [1222, '射手座'], [1232, '摩羯座']];
+  return signs.find(([end]) => md < end)[1];
+}
+
 app.post('/api/reading', rateLimit, async (req, res) => {
   try {
     const { method, question } = req.body;
@@ -407,7 +373,8 @@ app.post('/api/reading', rateLimit, async (req, res) => {
     let userText = '';
     let chart = null;
 
-    if (['tarot', 'bazi', 'ziwei', 'astro', 'compat', 'name'].includes(method)) metrics.reading(method);
+    if (['bazi', 'ziwei', 'compat'].includes(method)) return res.status(410).json({ error: '比賽版未提供此占卜方式' });
+    if (['tarot', 'astro', 'name'].includes(method)) metrics.reading(method);
     if (isCrisis(question, req.body.name)) {
       metrics.crisis(method);
       return res.json({ reading: CRISIS_MESSAGE, chart: null, sessionId: null, crisis: true });
@@ -438,48 +405,11 @@ app.post('/api/reading', rateLimit, async (req, res) => {
         ],
       });
       return res.json({ reading: result.text, chart: { spread: spreadLabel, cards: draw.cards, structure }, check: result.check, sessionId });
-    } else if (method === 'bazi') {
-      const { name, gender, birthDate, birthTime, birthPlace } = req.body;
-      const data = computeBaZi({ birthDate, birthTime, gender, birthPlace });
-      chart = data;
-      userText = `請幫「${name || '這位朋友'}」（${gender === 'male' ? '男性' : '女性'}）進行八字命理解讀。
-出生資料：國曆 ${data.solarDate}（農曆 ${data.lunarDate}），生肖屬${data.shengxiao}，西洋星座為${data.xingzuo}。
-${data.timeKnown ? '' : '（注意：使用者未提供確切出生時辰，時柱僅供參考，請在回覆中提醒此點。）'}
-${data.birthPlace ? `（已依出生地「${data.birthPlace}」做真太陽時校正，時辰調整了 ${formatOffset(data.offsetMinutes)}）` : ''}
-
-已排出的四柱（年柱/月柱/日柱/時柱）：
-年柱：${data.pillars.year}（五行：${data.wuxing.year}，十神：${data.shishen.year}）
-月柱：${data.pillars.month}（五行：${data.wuxing.month}，十神：${data.shishen.month}）
-日柱：${data.pillars.day}（五行：${data.wuxing.day}，日主天干為 ${data.dayMaster}）
-時柱：${data.pillars.time || '未知'}（五行：${data.wuxing.time || '未知'}${data.shishen.time ? `，十神：${data.shishen.time}` : ''}）
-
-大運（每步約十年）：
-${fmtDaYun(data.daYun)}
-
-使用者想問的問題：「${question || '未特別設定問題，請綜合解讀個性、事業、感情、財運與健康'}」
-
-請以八字命理師的身分，依照上述精確排出的四柱與十神五行資料進行分析，不要另外編造干支。`;
-    } else if (method === 'ziwei') {
-      const { name, gender, birthDate, birthTime, birthPlace } = req.body;
-      const data = computeZiWei({ birthDate, birthTime, gender, birthPlace });
-      chart = data;
-      userText = `請幫「${name || '這位朋友'}」（${gender === 'male' ? '男性' : '女性'}）進行紫微斗數命盤解讀。
-出生資料：國曆 ${data.solarDate}，農曆 ${data.lunarDate}，${data.timeRange || ''}${data.timeKnown ? '' : '（注意：使用者未提供確切出生時辰，本盤以中午12點暫代排出，命宮與各宮位僅供參考，請在回覆中提醒此點。）'}
-${data.birthPlace ? `（已依出生地「${data.birthPlace}」做真太陽時校正，時辰調整了 ${formatOffset(data.offsetMinutes)}）` : ''}
-西洋星座：${data.sign}　生肖：${data.zodiac}　五行局：${data.fiveElementsClass}
-命宮主星：${data.soul}　身宮主星：${data.body}
-
-十二宮完整排盤：
-${fmtPalaces(data.palaces)}
-
-使用者想問的問題：「${question || '未特別設定問題，請綜合解讀性格、事業、感情、財運與健康，並點出人生的大限重點'}」
-
-請以紫微斗數命理師的身分，依照上述精確排出的宮位與星曜資料進行分析，不要另外編造星曜配置。`;
     } else if (method === 'astro') {
       const { name, gender, birthDate, birthTime } = req.body;
-      const { parseBirth, s2t } = require('./lib/calendar');
-      const { solar, lunar, timeKnown } = parseBirth(birthDate, birthTime);
-      chart = { xingzuo: `${s2t(solar.getXingZuo())}座`, shengxiao: s2t(lunar.getYearShengXiao()), timeKnown };
+      const timeKnown = !!birthTime;
+      chart = { xingzuo: zodiacSign(birthDate), timeKnown };
+      if (!chart.xingzuo) return res.status(400).json({ error: '請輸入正確的出生日期' });
       userText = `請幫「${name || '這位朋友'}」（${gender === 'male' ? '男性' : '女性'}）進行西洋占星解讀。
 出生日期：${birthDate}${birthTime ? `，出生時間：${birthTime}` : '（未提供出生時間）'}
 太陽星座：${chart.xingzuo}
@@ -489,43 +419,6 @@ ${timeKnown ? '使用者有提供出生時間，你可以合理推測上升星�
 使用者想問的問題：「${question || '未特別設定問題，請綜合解讀性格特質、感情觀、事業傾向與近期整體運勢'}」
 
 請以西洋占星師的身分進行解讀。`;
-    } else if (method === 'compat') {
-      const { system, relation, personA, personB, question } = req.body;
-      if (!personA || !personB || !personA.birthDate || !personB.birthDate) {
-        return res.status(400).json({ error: '請填寫兩人的出生日期' });
-      }
-      const RELATION_LABELS = { love: '愛情／婚姻', work: '合作／事業夥伴', friend: '朋友', family: '家人' };
-      const relationLabel = RELATION_LABELS[relation] || '關係';
-      const labelA = personA.name || 'A';
-      const labelB = personB.name || 'B';
-
-      if (system === 'ziwei') {
-        const dataA = computeZiWei(personA);
-        const dataB = computeZiWei(personB);
-        chart = { system: 'ziwei', personALabel: labelA, personBLabel: labelB, personA: dataA, personB: dataB };
-        userText = `請幫「${labelA}」與「${labelB}」進行紫微斗數合盤分析，兩人關係為：${relationLabel}。
-
-${ziweiPromptBlock(labelA, personA.gender, dataA)}
-
-${ziweiPromptBlock(labelB, personB.gender, dataB)}
-
-使用者想問的問題：「${question || `未特別設定問題，請綜合分析兩人個性契合度、相處模式、優缺點與互動建議`}」
-
-請以紫微斗數合盤老師的身分，比較兩人命盤特質的異同、互補與磨合之處，並針對「${relationLabel}」關係給出具體、有畫面感、可行動的建議，不要另外編造星曜配置。`;
-      } else {
-        const dataA = computeBaZi(personA);
-        const dataB = computeBaZi(personB);
-        chart = { system: 'bazi', personALabel: labelA, personBLabel: labelB, personA: dataA, personB: dataB };
-        userText = `請幫「${labelA}」與「${labelB}」進行八字合盤分析，兩人關係為：${relationLabel}。
-
-${baziPromptBlock(labelA, personA.gender, dataA)}
-
-${baziPromptBlock(labelB, personB.gender, dataB)}
-
-使用者想問的問題：「${question || `未特別設定問題，請綜合分析兩人個性契合度、相處模式、優缺點與互動建議`}」
-
-請以八字合盤老師的身分，比較兩人四柱五行、十神的生剋與互補之處，並針對「${relationLabel}」關係給出具體、有畫面感、可行動的建議，不要另外編造干支。`;
-      }
     } else if (method === 'name') {
       const { surname, givenName, gender, birthDate } = req.body;
       chart = { surname, givenName };

@@ -1,7 +1,7 @@
 {
   "name": "xing-li",
   "version": "1.0.0",
-  "description": "星曆 - 多元算命網站（塔羅、紫微斗數、八字、星座、姓名學、面相手相）",
+  "description": "星曆 - 每一句解讀都有依據的 AI 塔羅（程式核對、命理師審閱、店家聯名）",
   "main": "server.js",
   "directories": {
     "lib": "lib"
@@ -19,8 +19,6 @@
     "@google/genai": "^2.18.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "iztro": "^2.5.8",
-    "lunar-javascript": "^1.7.7",
     "multer": "^2.2.0",
     "pg": "^8.23.1"
   }
