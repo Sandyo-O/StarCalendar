@@ -541,6 +541,18 @@ app.post('/api/chat', rateLimit, async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`星曆算命網站已啟動： http://localhost:${PORT}`);
-});
+// 有設定資料庫時，先載回店家與報告再開始服務；載入失敗仍以記憶體模式啟動
+const db = require('./lib/db');
+(async () => {
+  if (db.enabled()) {
+    try {
+      const [m, r] = await Promise.all([merchants.load(), reports.load()]);
+      console.log(`資料庫已連線：載回 ${m} 家店家、${r} 份報告`);
+    } catch (e) { console.error('資料庫連線失敗，改用記憶體模式：', e.message); }
+  } else {
+    console.log('未設定 DATABASE_URL：店家與報告只存在記憶體，重啟後清除');
+  }
+  app.listen(PORT, () => {
+    console.log(`星曆算命網站已啟動： http://localhost:${PORT}`);
+  });
+})();
