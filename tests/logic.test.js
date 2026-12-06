@@ -255,3 +255,24 @@ test('店家品牌：Logo 與顏色格式驗證，風格描述加入推薦提示
   assert.equal(merchants.publicInfo(m).color, '#2e7d4f');
   assert.equal(merchants.catalog(m).styleNote, '花蓮在地、文青');
 });
+
+test('Gemini 暫時過載：自動重試並改用備援模型；全部失敗才拋出錯誤', async () => {
+  const g = require('../lib/gemini');
+  const calls = [];
+  const fake = (fails) => ({ models: { generateContent: async ({ model }) => {
+    calls.push(model);
+    if (calls.length <= fails) throw new Error('{"error":{"code":503,"message":"high demand","status":"UNAVAILABLE"}}');
+    return { text: 'ok', usageMetadata: {}, candidates: [{}] };
+  } } });
+  const origErr = console.error; console.error = () => {};
+  try {
+    g._setClient(fake(2));
+    const r = await g.askGemini({ system: 's', messages: [{ role: 'user', content: 'hi' }] });
+    assert.equal(r.text, 'ok');
+    assert.equal(calls.length, 3);
+    assert.notEqual(calls[2], calls[0], '第三次改用備援模型');
+    calls.length = 0; g._setClient(fake(9));
+    await assert.rejects(() => g.askGemini({ system: 's', messages: [{ role: 'user', content: 'hi' }] }));
+    assert.equal(calls.length, 3);
+  } finally { console.error = origErr; g._setClient(null); }
+});
